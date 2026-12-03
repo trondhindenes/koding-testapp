@@ -34,6 +34,13 @@ date: 2026-12-03
 The body, in markdown.
 ```
 
+`title` and `date` (a calendar day, `YYYY-MM-DD`) are required. Optional fields:
+
+- `summary:` a sentence shown under the title on the listing.
+- `draft: true` hides the Post from readers until you remove it.
+
+A file whose Frontmatter can't be read, or lacks `title` or `date`, is a Broken Post: readers never see it, and the backend logs a warning naming the file. Posts are listed newest first; Posts sharing a date are sorted by filename.
+
 New and changed files show up on the next page load, with no restart.
 
 ## Developing

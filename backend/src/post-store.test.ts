@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createPostStore } from "./post-store.ts";
 import { postFile, tempPostsFolder } from "./test-support/posts-folder.ts";
 
@@ -108,5 +108,77 @@ describe("PostStore.getPost", () => {
 
     expect(await store.getPost("../secret")).toBeUndefined();
     expect(await store.getPost("..%2Fsecret")).toBeUndefined();
+  });
+});
+
+describe("Drafts", () => {
+  it("leaves a Draft out of the listing and never returns it", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile("ready.md", postFile(["title: Ready", "date: 2026-12-03"]));
+    await folder.addFile("wip.md", postFile(["title: WIP", "date: 2026-12-03", "draft: true"]));
+    const store = createPostStore(folder.path);
+
+    expect((await store.listPosts()).map((post) => post.slug)).toEqual(["ready"]);
+    expect(await store.getPost("wip")).toBeUndefined();
+  });
+
+  it("treats `draft: false` as a normal Post", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile("done.md", postFile(["title: Done", "date: 2026-12-03", "draft: false"]));
+
+    expect((await createPostStore(folder.path).listPosts()).map((post) => post.slug)).toEqual([
+      "done",
+    ]);
+  });
+});
+
+describe("Broken Posts", () => {
+  const brokenFiles: Record<string, string> = {
+    "unreadable Frontmatter": "---\ntitle: [unclosed\ndate: 2026-12-03\n---\n\nBody.\n",
+    "a missing title": postFile(["date: 2026-12-03"]),
+    "a missing date": postFile(["title: No date"]),
+    "a date that is not a calendar day": postFile(["title: Vague", "date: next tuesday"]),
+    "no Frontmatter at all": "Just a body.\n",
+  };
+
+  for (const [problem, content] of Object.entries(brokenFiles)) {
+    it(`leaves out a Post with ${problem}, never returns it, and warns naming the file`, async () => {
+      const folder = await tempPostsFolder();
+      await folder.addFile("good.md", postFile(["title: Good", "date: 2026-12-03"]));
+      await folder.addFile("broken.md", content);
+      const warn = vi.fn();
+      const store = createPostStore(folder.path, { warn });
+
+      expect((await store.listPosts()).map((post) => post.slug)).toEqual(["good"]);
+      expect(await store.getPost("broken")).toBeUndefined();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("broken.md"));
+    });
+  }
+});
+
+describe("listing order", () => {
+  it("shows a Post dated in the future like any other", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile("today.md", postFile(["title: Today", "date: 2026-12-03"]));
+    await folder.addFile("future.md", postFile(["title: Future", "date: 2099-01-01"]));
+    const store = createPostStore(folder.path);
+
+    expect((await store.listPosts()).map((post) => post.slug)).toEqual(["future", "today"]);
+    expect(await store.getPost("future")).toBeDefined();
+  });
+
+  it("sorts Posts that share a date by Slug, alphabetically", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile("cherry.md", postFile(["title: Cherry", "date: 2026-12-03"]));
+    await folder.addFile("apple.md", postFile(["title: Apple", "date: 2026-12-03"]));
+    await folder.addFile("banana.md", postFile(["title: Banana", "date: 2026-12-03"]));
+    await folder.addFile("older.md", postFile(["title: Older", "date: 2026-01-01"]));
+
+    expect((await createPostStore(folder.path).listPosts()).map((post) => post.slug)).toEqual([
+      "apple",
+      "banana",
+      "cherry",
+      "older",
+    ]);
   });
 });

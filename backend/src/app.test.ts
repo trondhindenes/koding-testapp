@@ -47,3 +47,33 @@ describe("GET /api/posts/:slug", () => {
     expect(await response.json()).toEqual({ error: "Post not found" });
   });
 });
+
+describe("Drafts and Broken Posts over the API", () => {
+  async function appWithHiddenPosts() {
+    const folder = await tempPostsFolder();
+    await folder.addFile("visible.md", postFile(["title: Visible", "date: 2026-12-03"]));
+    await folder.addFile("wip.md", postFile(["title: WIP", "date: 2026-12-03", "draft: true"]));
+    await folder.addFile("broken.md", postFile(["date: 2026-12-03"]));
+    return createApp({ postStore: createPostStore(folder.path, { warn: () => {} }) });
+  }
+
+  it("leaves them out of the listing", async () => {
+    const app = await appWithHiddenPosts();
+
+    const body = (await (await app.request("/api/posts")).json()) as PostsResponse;
+
+    expect(body.posts.map((post) => post.slug)).toEqual(["visible"]);
+  });
+
+  it("answers for them exactly as for a Post that doesn't exist", async () => {
+    const app = await appWithHiddenPosts();
+    const missing = await app.request("/api/posts/missing");
+    const missingBody = await missing.json();
+
+    for (const slug of ["wip", "broken"]) {
+      const response = await app.request(`/api/posts/${slug}`);
+      expect(response.status).toBe(missing.status);
+      expect(await response.json()).toEqual(missingBody);
+    }
+  });
+});
