@@ -11,21 +11,28 @@ export function PostPage() {
   if (state.status === "failed" && isNotFound(state.error)) return <NotFoundPage />;
 
   return (
-    <main>
-      <nav>
+    <main className="page">
+      <nav className="page-nav">
         <Link to="/">← All posts</Link>
       </nav>
-      {state.status === "loading" && <p>Loading…</p>}
-      {state.status === "failed" && <p role="alert">Couldn't load this post. Try again later.</p>}
+      {state.status === "loading" && <p className="status">Loading…</p>}
+      {state.status === "failed" && (
+        <p className="status" role="alert">
+          Couldn't load this post. Check that the backend is running, then reload the page.
+        </p>
+      )}
       {state.status === "loaded" && (
-        <article>
-          <header>
+        <article className="post">
+          <header className="post-header">
             <h1>{state.data.post.title}</h1>
             <time dateTime={state.data.post.date}>{formatPostDate(state.data.post.date)}</time>
           </header>
           {/* The backend sanitizes Post HTML before sending it (see render-markdown.ts). */}
-          {/* biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized by the backend */}
-          <div dangerouslySetInnerHTML={{ __html: state.data.post.html }} />
+          <div
+            className="prose"
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized by the backend
+            dangerouslySetInnerHTML={{ __html: state.data.post.html }}
+          />
         </article>
       )}
     </main>

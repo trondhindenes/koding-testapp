@@ -11,6 +11,8 @@ A simple blog. Posts are markdown files in a folder (the Posts Folder); a [Hono]
 | `shared/`   | Types and helpers used by both sides.                                                            |
 | `e2e/`      | Playwright end-to-end tests and their sample Posts.                                              |
 
+The look is a warm minimal placeholder until a proper design language arrives. Every colour, typeface, size, space and timing lives in [`frontend/src/styles/tokens.css`](frontend/src/styles/tokens.css), and a test fails if any other stylesheet or component hard-codes a colour, font size or font family.
+
 ## Getting started
 
 Needs Node 24 or newer (see `.nvmrc`).

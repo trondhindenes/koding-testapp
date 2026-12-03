@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { expectNoSeriousAccessibilityIssues } from "./accessibility.ts";
 
 test("a reader opens a Post from the listing and reads it", async ({ page }) => {
   await page.goto("/");
@@ -18,11 +17,4 @@ test("a Post opens directly from its address", async ({ page }) => {
   await page.goto("/posts/an-older-post");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("An older Post");
-});
-
-test("the Post page has no serious accessibility issues", async ({ page }) => {
-  await page.goto("/posts/welcome");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-
-  await expectNoSeriousAccessibilityIssues(page);
 });

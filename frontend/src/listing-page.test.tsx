@@ -59,7 +59,7 @@ describe("the listing page", () => {
 
     renderRoute("/");
 
-    expect(await screen.findByText("No posts yet.")).toBeInTheDocument();
+    expect(await screen.findByText(/^No posts yet\./)).toBeInTheDocument();
   });
 
   it("tells the reader when the Posts can't be loaded", async () => {

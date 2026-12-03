@@ -7,19 +7,30 @@ export function ListingPage() {
   const state = useApi(fetchPosts, "posts");
 
   return (
-    <main>
-      <h1>koding-testapp</h1>
-      {state.status === "loading" && <p>Loading posts…</p>}
-      {state.status === "failed" && <p role="alert">Couldn't load posts. Try again later.</p>}
-      {state.status === "loaded" && state.data.posts.length === 0 && <p>No posts yet.</p>}
+    <main className="page">
+      <h1 className="site-title">
+        koding-testapp
+        <span>A small blog, written in markdown.</span>
+      </h1>
+      {state.status === "loading" && <p className="status">Loading posts…</p>}
+      {state.status === "failed" && (
+        <p className="status" role="alert">
+          Couldn't load posts. Check that the backend is running, then reload the page.
+        </p>
+      )}
+      {state.status === "loaded" && state.data.posts.length === 0 && (
+        <p className="status">
+          No posts yet. Add a markdown file to the Posts Folder to publish one.
+        </p>
+      )}
       {state.status === "loaded" && state.data.posts.length > 0 && (
-        <ul>
+        <ul className="post-list">
           {state.data.posts.map((post) => (
-            <li key={post.slug}>
+            <li key={post.slug} className="post-list-item">
+              <time dateTime={post.date}>{formatPostDate(post.date)}</time>
               <h2>
                 <Link to={`/posts/${post.slug}`}>{post.title}</Link>
               </h2>
-              <time dateTime={post.date}>{formatPostDate(post.date)}</time>
               {post.summary && <p>{post.summary}</p>}
             </li>
           ))}
