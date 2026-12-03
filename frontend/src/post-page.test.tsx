@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { renderRoute } from "./test-support/render-route.tsx";
-import { stubApi } from "./test-support/stub-api.ts";
+import { serverError, stubApi } from "./test-support/stub-api.ts";
 
 const hello: PostResponse = {
   post: {
@@ -49,7 +49,7 @@ describe("the Post page", () => {
   });
 
   it("tells the reader when the Post can't be loaded", async () => {
-    stubApi({});
+    stubApi({ "/api/posts/hello-world": serverError });
 
     renderRoute("/posts/hello-world");
 

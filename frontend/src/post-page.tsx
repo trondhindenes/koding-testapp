@@ -1,11 +1,14 @@
 import { formatPostDate } from "@koding/shared";
 import { Link, useParams } from "react-router";
-import { fetchPost } from "./api.ts";
+import { fetchPost, isNotFound } from "./api.ts";
+import { NotFoundPage } from "./not-found-page.tsx";
 import { useApi } from "./use-api.ts";
 
 export function PostPage() {
   const slug = useParams().slug ?? "";
   const state = useApi(() => fetchPost(slug), slug);
+
+  if (state.status === "failed" && isNotFound(state.error)) return <NotFoundPage />;
 
   return (
     <main>

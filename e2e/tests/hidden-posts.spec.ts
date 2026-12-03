@@ -17,7 +17,7 @@ for (const slug of ["unfinished-draft", "broken-post"]) {
     expect(response.status()).toBe(404);
 
     await page.goto(`/posts/${slug}`);
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This page doesn't exist" })).toBeVisible();
     await expect(page.getByText("Not ready yet.")).toHaveCount(0);
   });
 }

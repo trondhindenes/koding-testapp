@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 export type ApiState<T> =
   | { status: "loading" }
   | { status: "loaded"; data: T }
-  | { status: "failed" };
+  | { status: "failed"; error: unknown };
 
 /**
  * Calls `load` when the component mounts and whenever `key` changes, and tracks the result.
@@ -18,7 +18,7 @@ export function useApi<T>(load: () => Promise<T>, key: string): ApiState<T> {
     setState({ status: "loading" });
     load().then(
       (data) => current && setState({ status: "loaded", data }),
-      () => current && setState({ status: "failed" }),
+      (error: unknown) => current && setState({ status: "failed", error }),
     );
     return () => {
       current = false;
