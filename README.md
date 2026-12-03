@@ -54,6 +54,14 @@ POSTS_FOLDER=e2e/fixtures/posts npm run dev
 
 Starts the backend on port 3000 (`PORT` changes it) and the Vite dev server on port 5173, which passes `/api` through to the backend (`BACKEND_URL` changes where).
 
+## Previewing on a boat.dev sandbox
+
+```sh
+scripts/boat-preview.sh
+```
+
+Creates a small [boat.dev](https://docs.boat.dev) sandbox, builds the app from `main`, starts it against the sample Posts, and prints a private preview URL to open in your browser. The sandbox stops by itself after an hour. Options: `--branch NAME` previews a branch, `--local` previews your working copy, `--hours N` keeps it longer, `--public` drops the access token, and `--help` lists the rest. Needs the `boat` CLI (signed in) and `jq`.
+
 ## Checks
 
 | Command             | What it runs                                                                                                                                  |
