@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderMarkdown } from "./render-markdown.ts";
+import { tempPostsFolder } from "./test-support/posts-folder.ts";
 
 describe("renderMarkdown", () => {
   it("renders markdown to HTML", async () => {
@@ -70,7 +71,8 @@ describe("renderMarkdown images", () => {
   it("renders an image with an external https URL", async () => {
     const html = await renderMarkdown("![A lake at dawn](https://images.example.com/lake.jpg)");
 
-    expect(html).toContain('<img src="https://images.example.com/lake.jpg" alt="A lake at dawn">');
+    expect(html).toContain('src="https://images.example.com/lake.jpg"');
+    expect(html).toContain('alt="A lake at dawn"');
   });
 
   it("never lets a javascript: image source through", async () => {
@@ -93,4 +95,64 @@ describe("renderMarkdown non-external images", () => {
       expect(html).toContain("A lake at dawn");
     });
   }
+});
+
+describe("renderMarkdown Bundle images", () => {
+  async function bundle(files: Record<string, string> = { "a.png": "x", "images/b.webp": "x" }) {
+    const folder = await tempPostsFolder();
+    for (const [name, content] of Object.entries(files))
+      await folder.addFile(`post/${name}`, content);
+    const warnings: string[] = [];
+    const images = {
+      slug: "post",
+      bundleDir: `${folder.path}/post`,
+      warn: (m: string) => warnings.push(m),
+    };
+    return { folder, warnings, images };
+  }
+
+  it("rewrites a relative image, in a subfolder too, and loads it lazily", async () => {
+    const { images } = await bundle();
+    const html = await renderMarkdown("![A](a.png)\n\n![B](images/b.webp)", images);
+
+    expect(html).toContain('src="/api/posts/post/files/a.png"');
+    expect(html).toContain('src="/api/posts/post/files/images/b.webp"');
+    expect(html).toContain('loading="lazy"');
+  });
+
+  it("captions an image that has a title, and only that one", async () => {
+    const { images } = await bundle();
+    const html = await renderMarkdown('![A](a.png "Nice")\n\n![B](images/b.webp)', images);
+
+    expect(html).toContain("<figure>");
+    expect(html).toContain("<figcaption>Nice</figcaption>");
+    expect(html.match(/<figure>/g)).toHaveLength(1);
+  });
+
+  it("shows alt text for a path leading out of the Bundle", async () => {
+    const { images, warnings } = await bundle({ "a.png": "x", "../secret.png": "x" });
+    const html = await renderMarkdown("![Out](../secret.png) ![Abs](/etc/passwd.png)", images);
+
+    expect(html).not.toContain("<img");
+    expect(html).toContain("Out");
+    expect(warnings).toEqual([]);
+  });
+
+  it("shows alt text and warns for a missing file", async () => {
+    const { images, warnings } = await bundle();
+    const html = await renderMarkdown("![Gone](gone.png)", images);
+
+    expect(html).not.toContain("<img");
+    expect(html).toContain("Gone");
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("post");
+    expect(warnings[0]).toContain("gone.png");
+  });
+
+  it("shows alt text for a relative image in a flat Post", async () => {
+    const html = await renderMarkdown("![Flat](a.png)", { slug: "flat", warn: () => {} });
+
+    expect(html).not.toContain("<img");
+    expect(html).toContain("Flat");
+  });
 });

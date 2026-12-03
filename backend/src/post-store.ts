@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Post, PostSummary } from "@koding/shared";
 import matter from "gray-matter";
 import { parse as parseYaml } from "yaml";
+import { type BundleFile, resolveBundleImage } from "./bundle-files.ts";
 import { renderMarkdown } from "./render-markdown.ts";
 
 export type PostStore = {
@@ -10,6 +11,11 @@ export type PostStore = {
   listPosts(): Promise<PostSummary[]>;
   /** The Post with this Slug, or `undefined` if there is none, or it is a Draft or Broken Post. */
   getPost(slug: string): Promise<Post | undefined>;
+  /**
+   * An image file in the Bundle of the visible Post with this Slug, or `undefined` if there is
+   * none: no such Post, a Draft, a Broken Post, a flat Post, or no such image file.
+   */
+  getImage(slug: string, name: string): Promise<{ file: string; contentType: string } | undefined>;
 };
 
 export type PostStoreOptions = {
@@ -34,7 +40,7 @@ const FRONTMATTER_OPTIONS = {
 type BrokenPost = { brokenBecause: string };
 
 /** A top-level item of the Posts Folder: a flat Post or Bundle `file`, or why it is broken. */
-type Listed = { label: string } & ({ file: string } | BrokenPost);
+type Listed = { label: string } & ({ file: string; bundleDir?: string } | BrokenPost);
 
 /** A Post file whose Frontmatter is readable and complete. */
 type PostFile = {
@@ -79,7 +85,7 @@ export function createPostStore(postsFolder: string, options: PostStoreOptions =
           bundles.set(
             name,
             hasIndex
-              ? { file: indexFile, label }
+              ? { file: indexFile, bundleDir: join(postsFolder, name), label }
               : { label, brokenBecause: `the Bundle folder has no ${BUNDLE_INDEX}` },
           );
         }
@@ -145,7 +151,17 @@ export function createPostStore(postsFolder: string, options: PostStoreOptions =
       if (!item) return undefined;
       const file = await readVisiblePost(slug, item);
       if (!file) return undefined;
-      return { ...file.summary, html: await renderMarkdown(file.body) };
+      const bundleDir = "bundleDir" in item ? item.bundleDir : undefined;
+      const html = await renderMarkdown(file.body, { slug, bundleDir, warn });
+      return { ...file.summary, html };
+    },
+
+    async getImage(slug, name) {
+      const item = (await listTopLevel()).get(slug);
+      if (!item || !("bundleDir" in item) || !item.bundleDir) return undefined;
+      if (!(await readVisiblePost(slug, item))) return undefined;
+      const found: BundleFile = await resolveBundleImage(item.bundleDir, name);
+      return found.kind === "ok" ? found : undefined;
     },
   };
 }

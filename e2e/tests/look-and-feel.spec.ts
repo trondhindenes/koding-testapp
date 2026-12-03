@@ -15,6 +15,11 @@ const pages = [
     ready: (page: Page) => page.locator("pre.shiki"),
   },
   {
+    name: "a Post with its own images",
+    path: "/posts/a-bundled-post",
+    ready: (page: Page) => page.locator("figcaption"),
+  },
+  {
     name: "the not-found page",
     path: "/nope",
     ready: (page: Page) => page.getByRole("heading", { level: 1 }),
