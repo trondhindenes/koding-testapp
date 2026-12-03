@@ -1,0 +1,56 @@
+# koding-testapp
+
+A simple blog. Posts are markdown files in a folder (the Posts Folder); a [Hono](https://hono.dev) backend serves them and a React frontend shows them. Domain terms are defined in [`GLOSSARY.md`](GLOSSARY.md), and decisions are recorded in [`docs/adr/`](docs/adr/).
+
+## Layout
+
+| Folder      | What it is                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| `backend/`  | Hono API that reads the Posts Folder. Runs on Node straight from TypeScript, with no build step. |
+| `frontend/` | Vite + React single-page app.                                                                    |
+| `shared/`   | Types and helpers used by both sides.                                                            |
+| `e2e/`      | Playwright end-to-end tests and their sample Posts.                                              |
+
+## Getting started
+
+Needs Node 24 or newer (see `.nvmrc`).
+
+```sh
+npm install
+npx playwright install chromium   # once, for the e2e tests
+```
+
+## Writing a Post
+
+Add a markdown file to the Posts Folder. The filename, without `.md`, becomes the Post's address (`hello-world.md` → `/posts/hello-world`). Start the file with Frontmatter:
+
+```markdown
+---
+
+title: Hello, world
+date: 2026-12-03
+---
+
+The body, in markdown.
+```
+
+New and changed files show up on the next page load, with no restart.
+
+## Developing
+
+```sh
+POSTS_FOLDER=e2e/fixtures/posts npm run dev
+```
+
+Starts the backend on port 3000 (`PORT` changes it) and the Vite dev server on port 5173, which passes `/api` through to the backend (`BACKEND_URL` changes where).
+
+## Checks
+
+| Command             | What it runs                                                                                                                                  |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run lint`      | Biome linting and formatting checks (`npm run format` fixes them).                                                                            |
+| `npm run typecheck` | `tsc` in every workspace.                                                                                                                     |
+| `npm test`          | Vitest unit, API and component tests.                                                                                                         |
+| `npm run test:e2e`  | Builds the frontend, starts the backend against `e2e/fixtures/posts/` and `vite preview`, then runs Playwright with axe accessibility checks. |
+
+The e2e servers use ports 3100 and 4173 by default; set `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` to change them. GitHub Actions runs the same commands on every pull request.

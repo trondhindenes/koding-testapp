@@ -1,0 +1,37 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig, devices } from "@playwright/test";
+
+// Ports differ from the dev servers' (3000 and 5173), so e2e never reuses a dev server
+// that points at a different Posts Folder.
+const backendPort = Number(process.env.E2E_BACKEND_PORT ?? 3100);
+const frontendPort = Number(process.env.E2E_FRONTEND_PORT ?? 4173);
+const postsFolder = fileURLToPath(new URL("./fixtures/posts", import.meta.url));
+
+export default defineConfig({
+  testDir: "./tests",
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  use: {
+    baseURL: `http://localhost:${frontendPort}`,
+    trace: "retain-on-failure",
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: [
+    {
+      command: "npm run start -w @koding/backend",
+      cwd: "..",
+      url: `http://localhost:${backendPort}/api/posts`,
+      env: { POSTS_FOLDER: postsFolder, PORT: String(backendPort) },
+      reuseExistingServer: false,
+    },
+    {
+      // Serves the built frontend; `npm run test:e2e` at the root builds it first.
+      command: `npm run preview -w @koding/frontend -- --port ${frontendPort} --strictPort`,
+      cwd: "..",
+      url: `http://localhost:${frontendPort}`,
+      env: { BACKEND_URL: `http://localhost:${backendPort}` },
+      reuseExistingServer: false,
+    },
+  ],
+});
