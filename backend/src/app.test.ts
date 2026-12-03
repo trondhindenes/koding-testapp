@@ -1,3 +1,5 @@
+import { symlink } from "node:fs/promises";
+import { join } from "node:path";
 import type { PostResponse, PostsResponse } from "@koding/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
@@ -75,5 +77,93 @@ describe("Drafts and Broken Posts over the API", () => {
       expect(response.status).toBe(missing.status);
       expect(await response.json()).toEqual(missingBody);
     }
+  });
+});
+
+describe("GET /api/posts/:slug/files/*", () => {
+  const post = postFile(["title: B", "date: 2026-12-03"], "![x](a.png)");
+  const setup = async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile("b/index.md", post);
+    await folder.addFile("b/a.png", "png");
+    await folder.addFile("b/sub/a.jpg", "jpg");
+    await folder.addFile("b/a.gif", "gif");
+    await folder.addFile("b/a.webp", "webp");
+    await folder.addFile("b/a.avif", "avif");
+    await folder.addFile("b/a.jpeg", "jpeg");
+    await folder.addFile("b/a.svg", "<svg/>");
+    await folder.addFile("outside.png", "secret");
+    await folder.addFile("d/index.md", postFile(["title: D", "date: 2026-12-03", "draft: true"]));
+    await folder.addFile("d/a.png", "png");
+    await folder.addFile("broken/a.png", "png");
+    const app = createApp({ postStore: createPostStore(folder.path, { warn: () => {} }) });
+    return { folder, app };
+  };
+
+  it("serves each image format with its content type and no-cache validators", async () => {
+    const { app } = await setup();
+    for (const [file, type] of [
+      ["a.png", "image/png"],
+      ["sub/a.jpg", "image/jpeg"],
+      ["a.jpeg", "image/jpeg"],
+      ["a.gif", "image/gif"],
+      ["a.webp", "image/webp"],
+      ["a.avif", "image/avif"],
+    ]) {
+      const response = await app.request(`/api/posts/b/files/${file}`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe(type);
+      expect(response.headers.get("cache-control")).toBe("no-cache");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("last-modified")).toBeTruthy();
+      expect(response.headers.get("etag")).toBeTruthy();
+    }
+  });
+
+  it("answers 304 to a repeat request for an unchanged image", async () => {
+    const { app } = await setup();
+    const first = await app.request("/api/posts/b/files/a.png");
+    const etag = first.headers.get("etag") ?? "";
+
+    const byTag = await app.request("/api/posts/b/files/a.png", {
+      headers: { "If-None-Match": etag },
+    });
+    const byDate = await app.request("/api/posts/b/files/a.png", {
+      headers: { "If-Modified-Since": first.headers.get("last-modified") ?? "" },
+    });
+
+    expect(byTag.status).toBe(304);
+    expect(byDate.status).toBe(304);
+  });
+
+  it("returns 404 for other files, Drafts, Broken Posts and unknown Posts", async () => {
+    const { app } = await setup();
+    for (const name of [
+      "b/files/index.md",
+      "b/files/a.svg",
+      "b/files/missing.png",
+      "b/files/sub",
+      "d/files/a.png",
+      "broken/files/a.png",
+      "nope/files/a.png",
+    ]) {
+      expect((await app.request(`/api/posts/${name}`)).status, name).toBe(404);
+    }
+  });
+
+  it("never serves a file outside the Bundle, by name or by symbolic link", async () => {
+    const { app, folder } = await setup();
+    await symlink(join(folder.path, "outside.png"), join(folder.path, "b/link.png"));
+    await symlink(join(folder.path, "b/a.png"), join(folder.path, "b/inner.png"));
+
+    for (const name of [
+      "../outside.png",
+      "%2e%2e/outside.png",
+      "link.png",
+      "%2Fetc%2Fpasswd.png",
+    ]) {
+      expect((await app.request(`/api/posts/b/files/${name}`)).status, name).toBe(404);
+    }
+    expect((await app.request("/api/posts/b/files/inner.png")).status).toBe(200);
   });
 });

@@ -196,7 +196,8 @@ a:focus-visible {
 .prose ol,
 .prose blockquote,
 .prose pre,
-.prose img {
+.prose img,
+.prose figure {
   margin: 0 0 var(--space-4);
 }
 
@@ -247,6 +248,19 @@ a:focus-visible {
   max-width: 100%;
   height: auto;
   border-radius: var(--radius);
+}
+
+.prose figure {
+  margin-inline: 0;
+}
+
+.prose figure img {
+  margin-bottom: var(--space-2);
+}
+
+.prose figcaption {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 
 .prose code {
