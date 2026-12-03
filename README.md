@@ -69,6 +69,7 @@ Creates a small [boat.dev](https://docs.boat.dev) sandbox, builds the app from `
 | `npm run lint`      | Biome linting and formatting checks (`npm run format` fixes them).                                                                            |
 | `npm run typecheck` | `tsc` in every workspace.                                                                                                                     |
 | `npm test`          | Vitest unit, API and component tests.                                                                                                         |
+| `npm run check`     | Lint, typecheck and the unit and component tests in one go. CI runs the same three separately.                                                |
 | `npm run test:e2e`  | Builds the frontend, starts the backend against `e2e/fixtures/posts/` and `vite preview`, then runs Playwright with axe accessibility checks. |
 
-The e2e servers use ports 3100 and 4173 by default; set `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` to change them. GitHub Actions runs the same commands on every pull request.
+The e2e servers use ports 3100 and 4173 by default; set `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` to change them. `npm run test:e2e:local` runs e2e on ports claimed with [`whamming`](https://github.com/trondhindenes/whamming) when it is installed, so parallel sessions don't collide, and on the default ports otherwise. GitHub Actions runs the same commands on every pull request.

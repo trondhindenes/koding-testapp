@@ -6,7 +6,7 @@ A simple blog. Posts are written as markdown files in a folder and read through 
 
 **Post**:
 One blog entry, stored as one markdown file in the Posts Folder.
-_Avoid_: Article, entry, page
+_Avoid_: Article, entry
 
 **Posts Folder**:
 The folder holding every Post's file. It is the blog's only storage.
