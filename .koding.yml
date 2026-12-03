@@ -4,4 +4,5 @@
 # Needs Node 24 or newer on the Sandbox (see .nvmrc).
 setup:
   - npm ci
+  - claude plugins install mattpocock-skills
 test: npm run lint && npm run typecheck && npm test
