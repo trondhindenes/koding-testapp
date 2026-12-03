@@ -34,3 +34,48 @@ describe("renderMarkdown", () => {
     expect(html).toContain("click me");
   });
 });
+
+describe("renderMarkdown code blocks", () => {
+  it("highlights a fenced code block with a language, with colours for light and dark mode", async () => {
+    const html = await renderMarkdown("```ts\nconst answer: number = 42;\n```");
+
+    expect(html).toContain('class="shiki');
+    expect(html).toMatch(/--shiki-light:#[0-9a-fA-F]{6}/);
+    expect(html).toMatch(/--shiki-dark:#[0-9a-fA-F]{6}/);
+    expect(html).toContain("answer");
+  });
+
+  it("renders a code block without a language as plain code", async () => {
+    const html = await renderMarkdown("```\nplain text here\n```");
+
+    expect(html).toContain("<pre><code>plain text here\n</code></pre>");
+  });
+
+  it("renders a code block with an unknown language as plain code instead of failing", async () => {
+    const html = await renderMarkdown("```not-a-real-language\nstill shown\n```");
+
+    expect(html).toContain("still shown");
+    expect(html).not.toContain("shiki");
+  });
+
+  it("escapes markup inside code instead of running it", async () => {
+    const html = await renderMarkdown('```html\n<script>alert("x")</script>\n```');
+
+    expect(html).not.toContain("<script");
+    expect(html).toContain("&#x3C;");
+  });
+});
+
+describe("renderMarkdown images", () => {
+  it("renders an image with an external https URL", async () => {
+    const html = await renderMarkdown("![A lake at dawn](https://images.example.com/lake.jpg)");
+
+    expect(html).toContain('<img src="https://images.example.com/lake.jpg" alt="A lake at dawn">');
+  });
+
+  it("never lets a javascript: image source through", async () => {
+    const html = await renderMarkdown("![x](javascript:alert(1))");
+
+    expect(html).not.toContain("javascript:");
+  });
+});

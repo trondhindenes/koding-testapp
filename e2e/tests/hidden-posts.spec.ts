@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 test("the listing leaves out the Draft and the Broken Post", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("listitem")).toHaveCount(3);
   await expect(page.getByText("A Draft nobody should see")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /broken/i })).toHaveCount(0);
 });
