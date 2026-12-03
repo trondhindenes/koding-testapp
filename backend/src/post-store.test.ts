@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createPostStore } from "./post-store.ts";
@@ -185,16 +185,91 @@ describe("listing order", () => {
   });
 });
 
-describe("unreadable files", () => {
-  it("treats a .md file that can't be read as a Broken Post instead of failing the listing", async () => {
+describe("Bundles", () => {
+  const bundle = (title: string, extra: string[] = []) =>
+    postFile([`title: ${title}`, "date: 2026-12-03", ...extra]);
+
+  it("lists and opens a Bundle with the folder name as its Slug, next to a flat Post", async () => {
     const folder = await tempPostsFolder();
-    await folder.addFile("good.md", postFile(["title: Good", "date: 2026-12-03"]));
-    await mkdir(join(folder.path, "a-folder.md"));
+    await folder.addFile("flat.md", bundle("Flat"));
+    await folder.addFile("pictured/index.md", bundle("Pictured", []));
+    const store = createPostStore(folder.path);
+
+    expect((await store.listPosts()).map((post) => post.slug)).toEqual(["flat", "pictured"]);
+    expect((await store.getPost("pictured"))?.title).toBe("Pictured");
+    expect((await store.getPost("flat"))?.title).toBe("Flat");
+  });
+
+  it("never treats anything inside a Bundle as a Post of its own", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile("pictured/index.md", bundle("Pictured"));
+    await folder.addFile("pictured/other.md", bundle("Other"));
+    await folder.addFile("pictured/nested/index.md", bundle("Nested"));
+    const store = createPostStore(folder.path);
+
+    expect((await store.listPosts()).map((post) => post.slug)).toEqual(["pictured"]);
+    expect(await store.getPost("pictured/other")).toBeUndefined();
+    expect(await store.getPost("pictured/nested")).toBeUndefined();
+  });
+
+  it("hides a Bundle folder with no index.md, or only Index.md, and warns naming the folder", async () => {
+    const folder = await tempPostsFolder();
+    await mkdir(join(folder.path, "empty"));
+    await folder.addFile("shouting/Index.md", bundle("Shouting"));
     const warn = vi.fn();
     const store = createPostStore(folder.path, { warn });
 
-    expect((await store.listPosts()).map((post) => post.slug)).toEqual(["good"]);
-    expect(await store.getPost("a-folder")).toBeUndefined();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("a-folder.md"));
+    expect(await store.listPosts()).toEqual([]);
+    expect(await store.getPost("shouting")).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("empty/"));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("shouting/"));
+  });
+
+  it("hides a flat Post and a Bundle that share a Slug, and warns naming both", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile("clash.md", bundle("Flat clash"));
+    await folder.addFile("clash/index.md", bundle("Bundle clash"));
+    await folder.addFile("fine.md", bundle("Fine"));
+    const warn = vi.fn();
+    const store = createPostStore(folder.path, { warn });
+
+    expect((await store.listPosts()).map((post) => post.slug)).toEqual(["fine"]);
+    expect(await store.getPost("clash")).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/clash\.md.*clash\/|clash\/.*clash\.md/),
+    );
+  });
+
+  it("ignores folders starting with . or _ without a warning", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile(".git/index.md", bundle("Git"));
+    await folder.addFile("_drafts/index.md", bundle("Hidden"));
+    await mkdir(join(folder.path, "_assets"));
+    const warn = vi.fn();
+    const store = createPostStore(folder.path, { warn });
+
+    expect(await store.listPosts()).toEqual([]);
+    expect(await store.getPost("_drafts")).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("hides a Draft Bundle from the listing and returns undefined for it", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile("wip/index.md", bundle("WIP", ["draft: true"]));
+    const store = createPostStore(folder.path);
+
+    expect(await store.listPosts()).toEqual([]);
+    expect(await store.getPost("wip")).toBeUndefined();
+  });
+
+  it("never lets a Slug reach a file outside the Posts Folder", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile("../outside.md", bundle("Outside"));
+    await folder.addFile("pictured/index.md", bundle("Pictured"));
+    const store = createPostStore(folder.path);
+
+    expect(await store.getPost("../outside")).toBeUndefined();
+    expect(await store.getPost("pictured/../../outside")).toBeUndefined();
+    await rm(join(folder.path, "..", "outside.md"));
   });
 });

@@ -1,6 +1,6 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach } from "vitest";
 
 /**
@@ -12,7 +12,12 @@ export async function tempPostsFolder() {
   afterEach(() => rm(path, { recursive: true, force: true }));
   return {
     path,
-    addFile: (name: string, content: string) => writeFile(join(path, name), content),
+    /** Writes a file, creating any folders in `name` (so `a/index.md` makes a Bundle). */
+    addFile: async (name: string, content: string) => {
+      const file = join(path, name);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, content);
+    },
   };
 }
 

@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { Post, PostSummary } from "@koding/shared";
 import matter from "gray-matter";
@@ -18,6 +18,8 @@ export type PostStoreOptions = {
 };
 
 const POST_EXTENSION = ".md";
+/** The file in a Bundle that holds the Post. Matched exactly, in lowercase. */
+const BUNDLE_INDEX = "index.md";
 
 /**
  * Frontmatter is parsed with YAML's core schema, which has no timestamps: `date: 2026-12-03`
@@ -30,6 +32,9 @@ const FRONTMATTER_OPTIONS = {
 
 /** Why a file in the Posts Folder is a Broken Post. */
 type BrokenPost = { brokenBecause: string };
+
+/** A top-level item of the Posts Folder: a flat Post or Bundle `file`, or why it is broken. */
+type Listed = { label: string } & ({ file: string } | BrokenPost);
 
 /** A Post file whose Frontmatter is readable and complete. */
 type PostFile = {
@@ -48,26 +53,68 @@ type PostFile = {
 export function createPostStore(postsFolder: string, options: PostStoreOptions = {}): PostStore {
   const warn = options.warn ?? console.warn;
 
-  /** The Slug of every file in the Posts Folder. */
-  async function listSlugs(): Promise<string[]> {
+  /**
+   * Looks at the top level of the Posts Folder: each Slug maps to a Post file (flat or Bundle),
+   * or to the reason it is a Broken Post. Anything inside a Bundle is never looked at here.
+   */
+  async function listTopLevel(): Promise<Map<string, Listed>> {
     const names = await readdir(postsFolder);
-    return names
-      .filter((name) => name.endsWith(POST_EXTENSION))
-      .map((name) => name.slice(0, -POST_EXTENSION.length));
+    const flat = new Map<string, Listed>();
+    const bundles = new Map<string, Listed>();
+    await Promise.all(
+      names.map(async (name) => {
+        const info = await stat(join(postsFolder, name)).catch(() => undefined);
+        if (!info) return;
+        if (info.isFile() && name.endsWith(POST_EXTENSION)) {
+          const slug = name.slice(0, -POST_EXTENSION.length);
+          flat.set(slug, { file: join(postsFolder, name), label: name });
+        } else if (info.isDirectory() && !name.startsWith(".") && !name.startsWith("_")) {
+          const label = `${name}/`;
+          // Matched against the real directory listing so the name is exact, lowercase.
+          const inside = await readdir(join(postsFolder, name)).catch(() => [] as string[]);
+          const indexFile = join(postsFolder, name, BUNDLE_INDEX);
+          const hasIndex =
+            inside.includes(BUNDLE_INDEX) &&
+            (await stat(indexFile).catch(() => undefined))?.isFile();
+          bundles.set(
+            name,
+            hasIndex
+              ? { file: indexFile, label }
+              : { label, brokenBecause: `the Bundle folder has no ${BUNDLE_INDEX}` },
+          );
+        }
+      }),
+    );
+
+    const listed = new Map(flat);
+    for (const [slug, bundle] of bundles) {
+      const clash = flat.get(slug);
+      if ("brokenBecause" in bundle || !clash) {
+        listed.set(slug, bundle);
+      } else {
+        listed.set(slug, {
+          label: `${clash.label} and ${bundle.label}`,
+          brokenBecause: `the flat Post and the Bundle share the Slug "${slug}"`,
+        });
+      }
+    }
+    return listed;
   }
 
   /** Reads the Post with this Slug, or returns `undefined` (with a warning) if it is broken. */
-  async function readPostFile(slug: string): Promise<PostFile | undefined> {
-    const fileName = slug + POST_EXTENSION;
-    const result = await readFile(join(postsFolder, fileName), "utf8").then(
-      (content) => parsePostFile(slug, content),
-      (error: unknown): BrokenPost => ({
-        brokenBecause: `the file can't be read (${errorSummary(error)})`,
-      }),
-    );
+  async function readPostFile(slug: string, item: Listed): Promise<PostFile | undefined> {
+    const result =
+      "brokenBecause" in item
+        ? item
+        : await readFile(item.file, "utf8").then(
+            (content) => parsePostFile(slug, content),
+            (error: unknown): BrokenPost => ({
+              brokenBecause: `the file can't be read (${errorSummary(error)})`,
+            }),
+          );
     if ("brokenBecause" in result) {
       warn(
-        `Broken Post ${fileName} in the Posts Folder: ${result.brokenBecause}. It is hidden from readers.`,
+        `Broken Post ${item.label} in the Posts Folder: ${result.brokenBecause}. It is hidden from readers.`,
       );
       return undefined;
     }
@@ -75,14 +122,16 @@ export function createPostStore(postsFolder: string, options: PostStoreOptions =
   }
 
   /** Reads the Post with this Slug if readers may see it. */
-  async function readVisiblePost(slug: string): Promise<PostFile | undefined> {
-    const file = await readPostFile(slug);
+  async function readVisiblePost(slug: string, item: Listed): Promise<PostFile | undefined> {
+    const file = await readPostFile(slug, item);
     return file && !file.draft ? file : undefined;
   }
 
   return {
     async listPosts() {
-      const files = await Promise.all((await listSlugs()).map(readVisiblePost));
+      const files = await Promise.all(
+        [...(await listTopLevel())].map(([slug, item]) => readVisiblePost(slug, item)),
+      );
       return files
         .filter((file) => file !== undefined)
         .map((file) => file.summary)
@@ -90,10 +139,11 @@ export function createPostStore(postsFolder: string, options: PostStoreOptions =
     },
 
     async getPost(slug) {
-      // Only Slugs of files actually in the folder are read, so a Slug like "../secret"
+      // Only Slugs found by listing the folder are read, so a Slug like "../secret"
       // can never reach a file outside it.
-      if (!(await listSlugs()).includes(slug)) return undefined;
-      const file = await readVisiblePost(slug);
+      const item = (await listTopLevel()).get(slug);
+      if (!item) return undefined;
+      const file = await readVisiblePost(slug, item);
       if (!file) return undefined;
       return { ...file.summary, html: await renderMarkdown(file.body) };
     },
