@@ -1,11 +1,13 @@
-import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 // Ports differ from the dev servers' (3000 and 5173), so e2e never reuses a dev server
 // that points at a different Posts Folder.
 const backendPort = Number(process.env.E2E_BACKEND_PORT ?? 3100);
 const frontendPort = Number(process.env.E2E_FRONTEND_PORT ?? 4173);
-const postsFolder = fileURLToPath(new URL("./fixtures/posts", import.meta.url));
+
+// The same relative Posts Folder the README documents, resolved from the repo root, so a bug in
+// how the backend resolves a relative POSTS_FOLDER fails e2e instead of only a person's terminal.
+const postsFolder = "e2e/fixtures/posts";
 
 export default defineConfig({
   testDir: "./tests",

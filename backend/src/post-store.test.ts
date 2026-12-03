@@ -186,7 +186,7 @@ describe("listing order", () => {
 });
 
 describe("unreadable files", () => {
-  it("treats a .md entry that can't be read as a Broken Post instead of failing the listing", async () => {
+  it("treats a .md file that can't be read as a Broken Post instead of failing the listing", async () => {
     const folder = await tempPostsFolder();
     await folder.addFile("good.md", postFile(["title: Good", "date: 2026-12-03"]));
     await mkdir(join(folder.path, "a-folder.md"));

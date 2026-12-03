@@ -18,6 +18,8 @@
     "format": "biome check --write .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "test:e2e:local": "scripts/e2e-local.sh",
     "test:e2e": "npm run build && npm run test:e2e -w e2e"
   },
   "devDependencies": {

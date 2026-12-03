@@ -27,3 +27,7 @@ was merged: list the `koding-testapp` issues in Review, check each linked PR wit
 `gh pr view <n> --json state`, and set every merged one to Done, including
 issues a merged PR delivered on another issue's behalf ("Resolves TH-125").
 Then bring each touched project's status in line. Report what you moved.
+
+## Local checks
+
+Run `npm run check` for lint, typecheck and tests; run `npm run test:e2e:local` for e2e (it claims free ports with `whamming` when installed).
