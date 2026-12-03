@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoSeriousAccessibilityIssues } from "./accessibility.ts";
+import { stubExternalImages } from "./offline-images.ts";
 
 const pages = [
   { name: "the listing", path: "/", ready: (page: Page) => page.getByRole("listitem").first() },
@@ -21,16 +22,7 @@ const pages = [
 ];
 
 test.beforeEach(async ({ page }) => {
-  // Keep tests offline: answer the sample Post's external image with a tiny PNG.
-  await page.route("https://example.com/**", (route) =>
-    route.fulfill({
-      contentType: "image/png",
-      body: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-        "base64",
-      ),
-    }),
-  );
+  await stubExternalImages(page);
 });
 
 for (const colorScheme of ["light", "dark"] as const) {

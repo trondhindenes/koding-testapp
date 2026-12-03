@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/e2e/fixtures"]
+    "includes": ["**", "!**/e2e/fixtures", "!**/*.md"]
   },
   "formatter": {
     "indentStyle": "space",

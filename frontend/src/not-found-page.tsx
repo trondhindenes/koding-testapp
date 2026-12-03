@@ -11,7 +11,7 @@ export function NotFoundPage() {
         <header className="post-header">
           <h1>This page doesn't exist</h1>
         </header>
-        <p>The link may be old, or the post may have been renamed or unpublished.</p>
+        <p>The link may be old, or the post may have been renamed.</p>
       </article>
     </main>
   );

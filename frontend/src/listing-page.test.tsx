@@ -40,6 +40,21 @@ describe("the listing page", () => {
     );
   });
 
+  it("encodes a Slug with special characters in its link", async () => {
+    stubApi({
+      "/api/posts": {
+        posts: [{ slug: "notes #1", title: "Notes", date: "2026-12-03" }],
+      } satisfies PostsResponse,
+    });
+
+    renderRoute("/");
+
+    expect(await screen.findByRole("link", { name: "Notes" })).toHaveAttribute(
+      "href",
+      "/posts/notes%20%231",
+    );
+  });
+
   it("shows a Post's summary when it has one", async () => {
     stubApi({
       "/api/posts": {

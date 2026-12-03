@@ -74,7 +74,7 @@ describe("PostStore.listPosts summaries", () => {
 });
 
 describe("PostStore.getPost", () => {
-  it("returns a Post's metadata and its body rendered as HTML", async () => {
+  it("returns a Post's Slug, Frontmatter fields and body rendered as HTML", async () => {
     const folder = await tempPostsFolder();
     await folder.addFile(
       "hello-world.md",
@@ -138,6 +138,8 @@ describe("Broken Posts", () => {
     "a missing title": postFile(["date: 2026-12-03"]),
     "a missing date": postFile(["title: No date"]),
     "a date that is not a calendar day": postFile(["title: Vague", "date: next tuesday"]),
+    "a date with a time of day": postFile(["title: Timed", "date: 2026-12-03 01:00:00 +03:00"]),
+    "a date that doesn't exist": postFile(["title: Impossible", "date: 2026-02-30"]),
     "no Frontmatter at all": "Just a body.\n",
   };
 
@@ -180,5 +182,19 @@ describe("listing order", () => {
       "cherry",
       "older",
     ]);
+  });
+});
+
+describe("unreadable files", () => {
+  it("treats a .md entry that can't be read as a Broken Post instead of failing the listing", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile("good.md", postFile(["title: Good", "date: 2026-12-03"]));
+    await mkdir(join(folder.path, "a-folder.md"));
+    const warn = vi.fn();
+    const store = createPostStore(folder.path, { warn });
+
+    expect((await store.listPosts()).map((post) => post.slug)).toEqual(["good"]);
+    expect(await store.getPost("a-folder")).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("a-folder.md"));
   });
 });

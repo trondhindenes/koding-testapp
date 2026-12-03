@@ -79,3 +79,18 @@ describe("renderMarkdown images", () => {
     expect(html).not.toContain("javascript:");
   });
 });
+
+describe("renderMarkdown non-external images", () => {
+  for (const [kind, src] of [
+    ["a relative path", "picture.png"],
+    ["an absolute path on this site", "/picture.png"],
+    ["plain http", "http://images.example.com/lake.jpg"],
+  ]) {
+    it(`leaves out an image from ${kind}, keeping its alt text`, async () => {
+      const html = await renderMarkdown(`Look: ![A lake at dawn](${src})`);
+
+      expect(html).not.toContain("<img");
+      expect(html).toContain("A lake at dawn");
+    });
+  }
+});

@@ -12,7 +12,7 @@ test("the listing leaves out the Draft and the Broken Post", async ({ page }) =>
 });
 
 for (const slug of ["unfinished-draft", "broken-post"]) {
-  test(`${slug} does not open as a page`, async ({ page }) => {
+  test(`${slug} does not open as a Post`, async ({ page }) => {
     const response = await page.request.get(`/api/posts/${slug}`);
     expect(response.status()).toBe(404);
 

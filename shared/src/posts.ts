@@ -1,4 +1,4 @@
-/** A Post as it appears in the listing: its metadata, without the body. */
+/** A Post as it appears in the listing: its Slug and Frontmatter fields, without the body. */
 export type PostSummary = {
   slug: string;
   title: string;
@@ -8,7 +8,7 @@ export type PostSummary = {
   summary?: string;
 };
 
-/** A whole Post: its metadata plus its body, rendered to sanitized HTML. */
+/** A whole Post: its Slug and Frontmatter fields, plus its body rendered to sanitized HTML. */
 export type Post = PostSummary & {
   html: string;
 };

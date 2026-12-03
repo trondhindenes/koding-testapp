@@ -25,5 +25,5 @@ A Post marked as not ready. It is never listed or shown to readers.
 _Avoid_: Unpublished, hidden post
 
 **Broken Post**:
-A file in the Posts Folder whose Frontmatter can't be read or lacks a required field. It is treated as if it does not exist.
+A file in the Posts Folder that can't be read, or whose Frontmatter can't be read or lacks a required field. It is treated as if it does not exist.
 _Avoid_: Invalid post, corrupt post

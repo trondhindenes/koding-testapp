@@ -25,7 +25,7 @@ search returns both, use I-7.
 - **Ticket = issue in that project.** `save_issue` with `team: "TH"`,
   `project: "<feature>"`, `addLabels: ["koding-testapp", ...]`. Titles are plain;
   do not prefix them with `01:`-style numbers, Linear assigns `TH-<n>`.
-- **Ticket body** is the issue description, in Markdown: _What to build_, the
+- **Ticket body** is the issue description, in Markdown: *What to build*, the
   reasoning, then a checklist of acceptance criteria. Do not put `Status:` or
   `Blocked by:` lines in the body; those are fields (below).
 - **Triage state** is a label from `triage-labels.md`, one at a time. Remove

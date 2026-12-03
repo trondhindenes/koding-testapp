@@ -1,16 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { stubExternalImages } from "./offline-images.ts";
 
 test.beforeEach(async ({ page }) => {
-  // Keep the test offline: answer the external image with a tiny PNG.
-  await page.route("https://example.com/**", (route) =>
-    route.fulfill({
-      contentType: "image/png",
-      body: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-        "base64",
-      ),
-    }),
-  );
+  await stubExternalImages(page);
 });
 
 for (const colorScheme of ["light", "dark"] as const) {

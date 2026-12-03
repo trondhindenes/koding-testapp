@@ -28,7 +28,6 @@ Add a markdown file to the Posts Folder. The filename, without `.md`, becomes th
 
 ```markdown
 ---
-
 title: Hello, world
 date: 2026-12-03
 ---
@@ -42,6 +41,8 @@ The body, in markdown.
 - `draft: true` hides the Post from readers until you remove it.
 
 A file whose Frontmatter can't be read, or lacks `title` or `date`, is a Broken Post: readers never see it, and the backend logs a warning naming the file. Posts are listed newest first; Posts sharing a date are sorted by filename.
+
+Images must link to an external `https` URL (`![Alt text](https://…)`); any other image is replaced by its alt text. Code blocks with a language (` ```ts `) are highlighted.
 
 New and changed files show up on the next page load, with no restart.
 

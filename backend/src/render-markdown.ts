@@ -5,6 +5,7 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { createHighlighter, createJavaScriptRegexEngine } from "shiki";
 import { unified } from "unified";
+import { externalImagesOnly } from "./external-images-only.ts";
 
 const THEMES = { light: "github-light-default", dark: "github-dark-default" } as const;
 
@@ -18,7 +19,8 @@ let processorPromise: ReturnType<typeof buildProcessor> | undefined;
  * 1. Raw HTML in a Post's markdown is dropped (remark-rehype's default).
  * 2. The result is sanitized, so nothing a Post contains can run script in the reader's browser.
  *    Sanitizing keeps `language-*` classes on code, which tell Shiki the language.
- * 3. Shiki highlights code blocks last. Its output is trusted: it escapes the code text and only
+ * 3. Images not on an external `https` URL are replaced by their alt text.
+ * 4. Shiki highlights code blocks last. Its output is trusted: it escapes the code text and only
  *    adds its own spans and colour styles, which sanitizing would otherwise strip.
  *
  * `defaultColor: false` makes Shiki emit both themes as CSS variables (--shiki-light and
@@ -40,6 +42,7 @@ async function buildProcessor() {
     .use(remarkParse)
     .use(remarkRehype)
     .use(rehypeSanitize)
+    .use(externalImagesOnly)
     .use(rehypeShikiFromHighlighter, highlighter, {
       themes: THEMES,
       defaultColor: false,

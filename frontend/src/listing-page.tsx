@@ -29,7 +29,7 @@ export function ListingPage() {
             <li key={post.slug} className="post-list-item">
               <time dateTime={post.date}>{formatPostDate(post.date)}</time>
               <h2>
-                <Link to={`/posts/${post.slug}`}>{post.title}</Link>
+                <Link to={`/posts/${encodeURIComponent(post.slug)}`}>{post.title}</Link>
               </h2>
               {post.summary && <p>{post.summary}</p>}
             </li>

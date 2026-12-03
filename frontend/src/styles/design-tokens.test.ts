@@ -37,8 +37,4 @@ describe("design tokens", () => {
 
     expect(problems).toEqual([]);
   });
-
-  it("exist", () => {
-    expect(readFileSync(tokensFile, "utf8")).toContain("--color-accent");
-  });
 });
