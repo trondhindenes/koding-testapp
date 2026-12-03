@@ -13,6 +13,10 @@ this repo carries the label `koding-testapp`.** Add it on create, and filter by 
 (`list_issues` with `label: "koding-testapp"`) whenever a skill asks for "the open
 issues" or "the backlog". An issue without the label is not ours.
 
+The initiative is `koding-testapp` (I-7). The separate `koding` initiative
+(I-6) belongs to other work, so never link this repo's projects to it. If a
+search returns both, use I-7.
+
 ## Conventions
 
 - **Feature = Linear project.** Each feature is a
