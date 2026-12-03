@@ -1,0 +1,7 @@
+# koding's Repo Config for this repo: what a koding Job runs in the repo's Sandbox.
+# Setup runs before the Agent starts; the test command is what koding's Verification re-runs afterwards.
+# Mirrors the CI "checks" job. The Playwright e2e tests are left out: they need browsers in the Sandbox.
+# Needs Node 24 or newer on the Sandbox (see .nvmrc).
+setup:
+  - npm ci
+test: npm run lint && npm run typecheck && npm test
