@@ -10,9 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@koding/shared": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@koding/shared": "*"
+    "react-router": "^8.5.3"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^8.0.0",

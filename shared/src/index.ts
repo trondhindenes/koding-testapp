@@ -1,4 +1,4 @@
-export type { PostSummary, PostsResponse } from "./posts.ts";
+export type { Post, PostResponse, PostSummary, PostsResponse } from "./posts.ts";
 
 const MONTHS = [
   "January",

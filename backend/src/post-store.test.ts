@@ -1,3 +1,5 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createPostStore } from "./post-store.ts";
 import { postFile, tempPostsFolder } from "./test-support/posts-folder.ts";
@@ -50,5 +52,61 @@ describe("PostStore.listPosts", () => {
     await folder.addFile("later.md", postFile(["title: Later", "date: 2026-12-03"]));
 
     expect((await store.listPosts()).map((post) => post.slug)).toEqual(["later"]);
+  });
+});
+
+describe("PostStore.listPosts summaries", () => {
+  it("includes a Post's summary when its Frontmatter has one, and leaves it out otherwise", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile(
+      "with.md",
+      postFile(["title: With", "date: 2026-12-03", "summary: A short teaser."]),
+    );
+    await folder.addFile("without.md", postFile(["title: Without", "date: 2026-12-02"]));
+
+    const posts = await createPostStore(folder.path).listPosts();
+
+    expect(posts).toEqual([
+      { slug: "with", title: "With", date: "2026-12-03", summary: "A short teaser." },
+      { slug: "without", title: "Without", date: "2026-12-02" },
+    ]);
+  });
+});
+
+describe("PostStore.getPost", () => {
+  it("returns a Post's metadata and its body rendered as HTML", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile(
+      "hello-world.md",
+      postFile(["title: Hello, world", "date: 2026-12-03", "summary: Hi."], "The *first* Post."),
+    );
+
+    const post = await createPostStore(folder.path).getPost("hello-world");
+
+    expect(post).toEqual({
+      slug: "hello-world",
+      title: "Hello, world",
+      date: "2026-12-03",
+      summary: "Hi.",
+      html: "<p>The <em>first</em> Post.</p>",
+    });
+  });
+
+  it("returns nothing for a Slug with no file", async () => {
+    const folder = await tempPostsFolder();
+
+    expect(await createPostStore(folder.path).getPost("missing")).toBeUndefined();
+  });
+
+  it("never reads a file outside the Posts Folder", async () => {
+    const parent = await tempPostsFolder();
+    await parent.addFile("secret.md", postFile(["title: Secret", "date: 2026-12-03"]));
+    const postsFolder = join(parent.path, "posts");
+    await mkdir(postsFolder);
+
+    const store = createPostStore(postsFolder);
+
+    expect(await store.getPost("../secret")).toBeUndefined();
+    expect(await store.getPost("..%2Fsecret")).toBeUndefined();
   });
 });

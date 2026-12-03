@@ -1,9 +1,17 @@
-import type { PostsResponse } from "@koding/shared";
+import type { PostResponse, PostsResponse } from "@koding/shared";
 
-export async function fetchPosts(): Promise<PostsResponse> {
-  const response = await fetch("/api/posts");
+async function getJson<T>(path: string): Promise<T> {
+  const response = await fetch(path);
   if (!response.ok) {
-    throw new Error(`GET /api/posts failed with ${response.status}`);
+    throw new Error(`GET ${path} failed with ${response.status}`);
   }
   return response.json();
+}
+
+export function fetchPosts(): Promise<PostsResponse> {
+  return getJson("/api/posts");
+}
+
+export function fetchPost(slug: string): Promise<PostResponse> {
+  return getJson(`/api/posts/${encodeURIComponent(slug)}`);
 }
