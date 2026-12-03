@@ -101,8 +101,11 @@ on_sandbox "node --version && npm ci --no-audit --no-fund && npm run build"
 step "Starting the backend and the preview server"
 "$BOAT" exec "$SANDBOX" --detach \
   "cd $APP_DIR && POSTS_FOLDER='$POSTS_FOLDER' PORT=$BACKEND_PORT npm run start -w @koding/backend" >/dev/null
+# Vite only answers requests for localhost unless told otherwise. This variable adds the boat
+# preview hostnames without touching vite.config.ts, so any commit can be previewed. It is how
+# Vite lets hosting tools add hostnames; `vite preview` falls back to the server's allowed hosts.
 "$BOAT" exec "$SANDBOX" --detach \
-  "cd $APP_DIR && PREVIEW_ALLOWED_HOSTS=.on.boat.dev BACKEND_URL=http://localhost:$BACKEND_PORT npm run preview -w @koding/frontend -- --host 0.0.0.0 --port $PREVIEW_PORT --strictPort" >/dev/null
+  "cd $APP_DIR && __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.on.boat.dev BACKEND_URL=http://localhost:$BACKEND_PORT npm run preview -w @koding/frontend -- --host 0.0.0.0 --port $PREVIEW_PORT --strictPort" >/dev/null
 
 # Wait until the preview server answers and passes /api through to the backend.
 TIMEOUT=90 on_sandbox "for i in \$(seq 1 60); do curl -sf localhost:$PREVIEW_PORT/api/posts >/dev/null && exit 0; sleep 1; done; echo 'The app did not start. Logs: ls ~/.ascii/processes/' >&2; exit 1" >/dev/null
