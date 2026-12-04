@@ -4,7 +4,7 @@
  */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* Colour, light: blush-tinted paper, warm brown-black ink, a berry accent. */
   --color-paper: #fbf2ee;
@@ -63,16 +63,17 @@
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* Colour, dark: warm charcoal, with the berry lifted so it reads on the dark ground. */
-    --color-paper: #231c1a;
-    --color-ink: #f3e9e4;
-    --color-muted: #b8a79f;
-    --color-accent: #e7a3c0;
-    --color-accent-soft: #3f2b2e;
-    --color-rule: #3a2f2c;
-    --color-code-bg: #1b1513;
-    --color-selection: #5a3446;
-  }
+/* Night mode: the reader's choice, set as data-theme on <html>. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Colour, dark: warm charcoal, with the berry lifted so it reads on the dark ground. */
+  --color-paper: #231c1a;
+  --color-ink: #f3e9e4;
+  --color-muted: #b8a79f;
+  --color-accent: #e7a3c0;
+  --color-accent-soft: #3f2b2e;
+  --color-rule: #3a2f2c;
+  --color-code-bg: #1b1513;
+  --color-selection: #5a3446;
 }

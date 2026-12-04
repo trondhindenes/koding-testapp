@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`a code block is highlighted in ${colorScheme} mode`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme });
+    await page.addInitScript((mode) => localStorage.setItem("theme", mode), colorScheme);
     await page.goto("/posts/code-and-pictures");
 
     const code = page.locator("pre.shiki");

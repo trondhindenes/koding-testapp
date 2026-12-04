@@ -33,7 +33,8 @@ test.beforeEach(async ({ page }) => {
 for (const colorScheme of ["light", "dark"] as const) {
   for (const { name, path, ready } of pages) {
     test(`${name} has no serious accessibility issues in ${colorScheme} mode`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.addInitScript((mode) => localStorage.setItem("theme", mode), colorScheme);
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto(path);
       await expect(ready(page)).toBeVisible();
 
@@ -42,17 +43,23 @@ for (const colorScheme of ["light", "dark"] as const) {
   }
 }
 
-test("light and dark mode follow the system setting", async ({ page }) => {
+test("the toggle switches between day and night mode and the choice survives a reload", async ({
+  page,
+}) => {
   const background = () =>
     page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
 
-  await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/");
-  const light = await background();
   await page.emulateMedia({ colorScheme: "dark" });
-  const dark = await background();
+  await page.goto("/");
+  const day = await background();
 
-  expect(light).not.toBe(dark);
+  await page.getByRole("button", { name: "Night mode" }).click();
+  const night = await background();
+  expect(night).not.toBe(day);
+
+  await page.reload();
+  expect(await background()).toBe(night);
+  await expect(page.getByRole("button", { name: "Day mode" })).toBeVisible();
 });
 
 test("the page animation is turned off when the system asks for reduced motion", async ({

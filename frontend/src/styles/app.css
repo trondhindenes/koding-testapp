@@ -296,10 +296,8 @@ a:focus-visible {
   color: var(--shiki-light);
 }
 
-@media (prefers-color-scheme: dark) {
-  .prose .shiki span {
-    color: var(--shiki-dark);
-  }
+[data-theme="dark"] .prose .shiki span {
+  color: var(--shiki-dark);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -325,4 +323,25 @@ a:focus-visible {
 
 .site-footer p {
   margin: 0;
+}
+
+/* Site header: holds the day/night switch. */
+
+.site-header {
+  display: flex;
+  justify-content: flex-end;
+  max-width: calc(var(--measure) + var(--date-column) + var(--space-5));
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.theme-toggle {
+  padding: var(--space-1) var(--space-3);
+  border: var(--rule-width) solid var(--color-rule);
+  border-radius: var(--radius);
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
 }
