@@ -43,23 +43,30 @@ for (const colorScheme of ["light", "dark"] as const) {
   }
 }
 
-test("the toggle switches between day and night mode and the choice survives a reload", async ({
-  page,
-}) => {
+test("auto follows the browser's setting, live, and a saved choice wins", async ({ page }) => {
   const background = () =>
     page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  const mode = page.getByRole("combobox", { name: "Colour mode" });
 
-  await page.emulateMedia({ colorScheme: "dark" });
+  await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
+  await expect(mode).toHaveValue("auto");
   const day = await background();
 
-  await page.getByRole("button", { name: "Night mode" }).click();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(background).not.toBe(day);
   const night = await background();
-  expect(night).not.toBe(day);
 
+  await mode.selectOption("day");
+  expect(await background()).toBe(day);
+  await page.reload();
+  expect(await background()).toBe(day);
+  await expect(mode).toHaveValue("day");
+
+  await mode.selectOption("night");
+  await page.emulateMedia({ colorScheme: "light" });
   await page.reload();
   expect(await background()).toBe(night);
-  await expect(page.getByRole("button", { name: "Day mode" })).toBeVisible();
 });
 
 test("the page animation is turned off when the system asks for reduced motion", async ({
