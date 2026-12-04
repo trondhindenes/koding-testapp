@@ -1,20 +1,26 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { applyTheme, readTheme, type Theme } from "./theme.ts";
 
 export function SiteHeader() {
   const [theme, setTheme] = useState<Theme>(readTheme);
 
-  function toggle() {
-    const next = theme === "day" ? "night" : "day";
-    applyTheme(next);
-    setTheme(next);
-  }
+  // Applies the mode on load too, so auto keeps following the browser.
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   return (
     <header className="site-header">
-      <button type="button" className="theme-toggle" onClick={toggle}>
-        {theme === "day" ? "Night mode" : "Day mode"}
-      </button>
+      <select
+        className="theme-toggle"
+        aria-label="Colour mode"
+        value={theme}
+        onChange={(event) => setTheme(event.target.value as Theme)}
+      >
+        <option value="day">Day</option>
+        <option value="night">Night</option>
+        <option value="auto">Auto</option>
+      </select>
     </header>
   );
 }
