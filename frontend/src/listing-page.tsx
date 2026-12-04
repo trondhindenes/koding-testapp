@@ -9,6 +9,7 @@ export function ListingPage() {
   return (
     <main className="page">
       <h1 className="site-title">
+        <img className="site-icon" src="/icon.svg" alt="" width="48" height="48" />
         koding-testapp
         <span>A small blog, written in markdown.</span>
       </h1>

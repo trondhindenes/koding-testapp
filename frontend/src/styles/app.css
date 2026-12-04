@@ -88,6 +88,11 @@ a:focus-visible {
   letter-spacing: var(--tracking-title);
 }
 
+.site-icon {
+  display: block;
+  margin-bottom: var(--space-3);
+}
+
 .site-title span {
   display: block;
   font-family: var(--font-body);
