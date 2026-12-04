@@ -311,3 +311,18 @@ a:focus-visible {
     transition: none;
   }
 }
+
+/* Site footer: a quiet copyright line under every page. */
+
+.site-footer {
+  max-width: calc(var(--measure) + var(--date-column) + var(--space-5));
+  margin: 0 auto;
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-rule);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.site-footer p {
+  margin: 0;
+}
