@@ -3,10 +3,12 @@ import { ListingPage } from "./listing-page.tsx";
 import { NotFoundPage } from "./not-found-page.tsx";
 import { PostPage } from "./post-page.tsx";
 import { SiteFooter } from "./site-footer.tsx";
+import { SiteHeader } from "./site-header.tsx";
 
 export function AppRoutes() {
   return (
     <>
+      <SiteHeader />
       <Routes>
         <Route path="/" element={<ListingPage />} />
         <Route path="/posts/:slug" element={<PostPage />} />
