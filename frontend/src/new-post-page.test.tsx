@@ -91,4 +91,104 @@ describe("the New post page", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/Draft saved/));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("koding-testapp");
   });
+
+  describe("pictures", () => {
+    const pick = (name: string, type = "image/png", size = 4) =>
+      new File([new Uint8Array(size)], name, { type });
+
+    function stubUrls() {
+      const create = vi.fn((file: Blob) => `blob:${(file as File).name}`);
+      const revoke = vi.fn();
+      URL.createObjectURL = create;
+      URL.revokeObjectURL = revoke;
+      return { create, revoke };
+    }
+
+    it("lists each picture with a preview, cleaned name and alt text field", async () => {
+      stubUrls();
+      stubApi({});
+      const user = userEvent.setup();
+      renderRoute("/new");
+
+      await user.upload(screen.getByLabelText(/Add pictures/), [
+        pick("My Photo.PNG"),
+        pick("my photo.png"),
+      ]);
+
+      expect(screen.getByLabelText("Alt text for my-photo.png")).toBeInTheDocument();
+      expect(screen.getByLabelText("Alt text for my-photo-2.png")).toBeInTheDocument();
+      expect(document.querySelectorAll(".picture-preview")).toHaveLength(2);
+    });
+
+    it("refuses a picture of the wrong type or size, naming the file", async () => {
+      stubUrls();
+      stubApi({});
+      const user = userEvent.setup({ applyAccept: false });
+      renderRoute("/new");
+
+      await user.upload(screen.getByLabelText(/Add pictures/), [
+        pick("notes.txt", "text/plain"),
+        pick("big.png", "image/png", 10 * 1024 * 1024 + 1),
+      ]);
+
+      expect(screen.getByText(/notes\.txt/, { selector: ".field-error" })).toBeVisible();
+      expect(screen.getByText(/big\.png/, { selector: ".field-error" })).toBeVisible();
+      expect(screen.queryByRole("button", { name: /Insert/ })).not.toBeInTheDocument();
+    });
+
+    it("inserts the picture at the cursor, and revokes the preview when it is removed", async () => {
+      const { revoke } = stubUrls();
+      stubApi({});
+      const user = userEvent.setup();
+      renderRoute("/new");
+      await user.type(screen.getByLabelText("Body (markdown)"), "ab");
+      await user.keyboard("{ArrowLeft}");
+      await user.upload(screen.getByLabelText(/Add pictures/), pick("Cat Pic.png"));
+
+      await user.click(screen.getByRole("button", { name: "Insert cat-pic.png" }));
+      expect(screen.getByText("Enter alt text for cat-pic.png.")).toBeVisible();
+
+      await user.type(screen.getByLabelText("Alt text for cat-pic.png"), "A cat");
+      await user.click(screen.getByRole("button", { name: "Insert cat-pic.png" }));
+      expect(screen.getByLabelText("Body (markdown)")).toHaveValue(
+        "a![A cat](images/cat-pic.png)b",
+      );
+
+      await user.click(screen.getByRole("button", { name: "Remove cat-pic.png" }));
+      expect(revoke).toHaveBeenCalledWith("blob:Cat Pic.png");
+      expect(screen.queryByLabelText("Alt text for cat-pic.png")).not.toBeInTheDocument();
+    });
+
+    it("won't save a picture without alt text, and says which one", async () => {
+      stubUrls();
+      const save = stubSave(201, {});
+      const user = userEvent.setup();
+      renderRoute("/new");
+      await user.type(screen.getByLabelText("Title"), "Hi");
+      await user.upload(screen.getByLabelText(/Add pictures/), pick("a.png"));
+
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(await screen.findByText("Enter alt text for a.png.")).toBeVisible();
+      expect(save.mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([]);
+    });
+
+    it("sends the Post and its pictures in one form", async () => {
+      stubUrls();
+      const save = stubSave(201, { post: { slug: "hi", title: "Hi", date: "2026-12-05" } });
+      const user = userEvent.setup();
+      renderRoute("/new");
+      await user.type(screen.getByLabelText("Title"), "Hi");
+      await user.upload(screen.getByLabelText(/Add pictures/), pick("a.png"));
+      await user.type(screen.getByLabelText("Alt text for a.png"), "A");
+
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument());
+      const [, init] = save.mock.calls.find(([, init]) => init?.method === "POST") ?? [];
+      const form = init?.body as FormData;
+      expect(form.get("slug")).toBe("hi");
+      expect((form.getAll("pictures") as File[]).map((file) => file.name)).toEqual(["a.png"]);
+    });
+  });
 });

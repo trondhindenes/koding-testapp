@@ -5,9 +5,10 @@ import type {
   PostResponse,
   PostsResponse,
 } from "@koding/shared";
-import { Hono } from "hono";
+import { PICTURE_MAX_BYTES, PICTURES_MAX_COUNT } from "@koding/shared";
+import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import type { PostStore } from "./post-store.ts";
+import type { NewPicture, PostStore } from "./post-store.ts";
 
 export function createApp({ postStore }: { postStore: PostStore }) {
   const app = new Hono();
@@ -17,16 +18,49 @@ export function createApp({ postStore }: { postStore: PostStore }) {
     return c.json(body);
   });
 
+  const tooLarge = (c: Context) =>
+    c.json({ error: "The Post is too large." } satisfies CreatePostErrorResponse, 413);
+  const jsonLimit = bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge });
+  const multipartLimit = bodyLimit({
+    maxSize: PICTURES_MAX_COUNT * PICTURE_MAX_BYTES + 1024 * 1024,
+    onError: tooLarge,
+  });
+
   app.post(
     "/api/posts",
-    bodyLimit({
-      maxSize: 1024 * 1024,
-      onError: (c) =>
-        c.json({ error: "The Post is too large." } satisfies CreatePostErrorResponse, 413),
-    }),
+    (c, next) =>
+      c.req.header("Content-Type")?.toLowerCase().startsWith("multipart/form-data")
+        ? multipartLimit(c, next)
+        : jsonLimit(c, next),
     async (c) => {
-      const input: unknown = await c.req.json().catch(() => undefined);
-      const result = await postStore.createPost(input);
+      let input: unknown;
+      let pictures: NewPicture[] = [];
+      if (c.req.header("Content-Type")?.toLowerCase().startsWith("multipart/form-data")) {
+        const form = await c.req.parseBody({ all: true }).catch(() => undefined);
+        if (form) {
+          const files = [form.pictures ?? []].flat();
+          pictures = await Promise.all(
+            files
+              .filter((file): file is File => typeof file !== "string")
+              .map(async (file) => ({
+                name: file.name,
+                data: new Uint8Array(await file.arrayBuffer()),
+              })),
+          );
+          const text = (key: string) => (typeof form[key] === "string" ? form[key] : undefined);
+          input = {
+            title: text("title"),
+            slug: text("slug"),
+            date: text("date"),
+            ...(text("summary") !== undefined ? { summary: text("summary") } : {}),
+            draft: text("draft") === "true" ? true : text("draft") === "false" ? false : undefined,
+            body: text("body"),
+          };
+        }
+      } else {
+        input = await c.req.json().catch(() => undefined);
+      }
+      const result = await postStore.createPost(input, pictures);
       if (result.status === "invalid") {
         return c.json(
           {

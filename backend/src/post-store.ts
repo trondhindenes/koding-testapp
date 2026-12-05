@@ -1,8 +1,22 @@
-import { link, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
+import {
+  link,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import {
+  checkPicture,
+  cleanPictureNames,
   type FieldErrors,
   type NewPost,
+  PICTURES_MAX_COUNT,
   type Post,
   type PostSummary,
   toCalendarDay,
@@ -24,11 +38,15 @@ export type PostStore = {
    */
   getImage(slug: string, name: string): Promise<{ file: string; contentType: string } | undefined>;
   /**
-   * Writes a new flat Post file, `<slug>.md`. Never overwrites: if any top-level item already
-   * uses the Slug, nothing is written and the result says so.
+   * Writes a new Post: a flat file, `<slug>.md`, or with pictures a Bundle, `<slug>/index.md` and
+   * `<slug>/images/`. Never overwrites: if any top-level item already uses the Slug, nothing is
+   * written and the result says so. A Bundle is written whole or not at all.
    */
-  createPost(input: unknown): Promise<CreatePostResult>;
+  createPost(input: unknown, pictures?: NewPicture[]): Promise<CreatePostResult>;
 };
+
+/** A picture file sent with a new Post, under the name it had on the sender's computer. */
+export type NewPicture = { name: string; data: Uint8Array };
 
 export type CreatePostResult =
   | { status: "created"; post: PostSummary }
@@ -150,9 +168,67 @@ export function createPostStore(postsFolder: string, options: PostStoreOptions =
     return file && !file.draft ? file : undefined;
   }
 
+  /** Written under a name the store ignores, then hard-linked into place: `link` fails if the
+   * name exists, so two saves racing for one Slug cannot both win, and nothing is overwritten. */
+  async function writeFlatPost(slug: string, content: string): Promise<"ok" | "slug-taken"> {
+    const temp = join(postsFolder, `.${slug}${POST_EXTENSION}.tmp`);
+    const target = join(postsFolder, `${slug}${POST_EXTENSION}`);
+    let wroteTemp = false;
+    try {
+      await writeFile(temp, content, { flag: "wx" });
+      wroteTemp = true;
+      await link(temp, target);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") return "slug-taken";
+      throw error;
+    } finally {
+      // Only remove the temporary file this save wrote, not another save's.
+      if (wroteTemp) await unlink(temp).catch(() => undefined);
+    }
+    return "ok";
+  }
+
+  /**
+   * Builds the whole Bundle in a hidden folder (which the store ignores), then renames it to the
+   * Slug in one step. The hidden folder is removed if anything fails.
+   */
+  async function writeBundle(
+    slug: string,
+    content: string,
+    pictures: NewPicture[],
+  ): Promise<"ok" | "slug-taken"> {
+    const building = await mkdtemp(join(postsFolder, ".new-"));
+    try {
+      const images = join(building, "images");
+      await mkdir(images);
+      const names = cleanPictureNames(pictures.map((picture) => picture.name));
+      await Promise.all(
+        pictures.map((picture, i) => writeFile(join(images, names[i] as string), picture.data)),
+      );
+      await writeFile(join(building, BUNDLE_INDEX), content);
+      // Checked again just before the rename; the rename itself refuses a folder that is there.
+      if ((await listTopLevel()).has(slug)) return "slug-taken";
+      await rename(building, join(postsFolder, slug));
+      return "ok";
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "EEXIST" || code === "ENOTEMPTY") return "slug-taken";
+      throw error;
+    } finally {
+      await rm(building, { recursive: true, force: true });
+    }
+  }
+
   return {
-    async createPost(input) {
+    async createPost(input, pictures = []) {
       const fields = validateNewPost(input);
+      const pictureProblem =
+        pictures.length > PICTURES_MAX_COUNT
+          ? `Add at most ${PICTURES_MAX_COUNT} pictures.`
+          : pictures
+              .map((picture) => checkPicture({ name: picture.name, size: picture.data.byteLength }))
+              .find((problem) => problem !== undefined);
+      if (pictureProblem) fields.pictures = pictureProblem;
       if (Object.keys(fields).length > 0) return { status: "invalid", fields };
       const post = input as NewPost;
       const title = post.title.trim();
@@ -165,22 +241,11 @@ export function createPostStore(postsFolder: string, options: PostStoreOptions =
       if (post.draft) frontmatter.draft = true;
       const content = `---\n${stringifyYaml(frontmatter, { lineWidth: 0 })}---\n\n${post.body.replace(/^\n+/, "")}\n`;
 
-      // Written under a name the store ignores, then hard-linked into place: `link` fails if the
-      // name exists, so two saves racing for one Slug cannot both win, and nothing is overwritten.
-      const temp = join(postsFolder, `.${post.slug}${POST_EXTENSION}.tmp`);
-      const target = join(postsFolder, `${post.slug}${POST_EXTENSION}`);
-      let wroteTemp = false;
-      try {
-        await writeFile(temp, content, { flag: "wx" });
-        wroteTemp = true;
-        await link(temp, target);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "EEXIST") return { status: "slug-taken" };
-        throw error;
-      } finally {
-        // Only remove the temporary file this save wrote, not another save's.
-        if (wroteTemp) await unlink(temp).catch(() => undefined);
-      }
+      const written =
+        pictures.length > 0
+          ? await writeBundle(post.slug, content, pictures)
+          : await writeFlatPost(post.slug, content);
+      if (written === "slug-taken") return { status: "slug-taken" };
       return {
         status: "created",
         post: { slug: post.slug, title, date: post.date, ...(summary ? { summary } : {}) },

@@ -1,6 +1,8 @@
 import { mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { PICTURE_EXTENSIONS } from "@koding/shared";
 import { describe, expect, it, vi } from "vitest";
+import { IMAGE_TYPES } from "./bundle-files.ts";
 import { createPostStore } from "./post-store.ts";
 import { postFile, tempPostsFolder } from "./test-support/posts-folder.ts";
 
@@ -343,6 +345,89 @@ describe("PostStore.createPost", () => {
 
     expect(result).toMatchObject({ status: "invalid" });
     expect(result.status === "invalid" && Object.keys(result.fields)).toEqual([field]);
+    expect(await readdir(folder.path)).toEqual([]);
+  });
+});
+
+describe("PostStore.createPost with pictures", () => {
+  const valid = {
+    title: "Hi",
+    slug: "hi",
+    date: "2026-12-05",
+    draft: false,
+    body: "![A cat](images/cat.png)",
+  };
+  const png = (name: string) => ({ name, data: new Uint8Array([137, 80, 78, 71]) });
+
+  it("serves the same picture types as Bundles", () => {
+    expect([...PICTURE_EXTENSIONS].sort()).toEqual(Object.keys(IMAGE_TYPES).sort());
+  });
+
+  it("writes a Bundle that reads back with its picture", async () => {
+    const folder = await tempPostsFolder();
+    const store = createPostStore(folder.path);
+
+    const result = await store.createPost(valid, [png("Cat.PNG")]);
+
+    expect(result.status).toBe("created");
+    expect(await readdir(folder.path)).toEqual(["hi"]);
+    expect((await readdir(join(folder.path, "hi"))).sort()).toEqual(["images", "index.md"]);
+    const post = await store.getPost("hi");
+    expect(post?.html).toContain('src="/api/posts/hi/files/images/cat.png"');
+    const image = await store.getImage("hi", "images/cat.png");
+    expect(image?.contentType).toBe("image/png");
+    expect(await readFile(image?.file ?? "")).toEqual(Buffer.from([137, 80, 78, 71]));
+  });
+
+  it("cleans picture names and numbers a repeated name", async () => {
+    const folder = await tempPostsFolder();
+    await createPostStore(folder.path).createPost(valid, [
+      png("My Photo!.png"),
+      png("my-photo-.PNG"),
+      png("my-photo-.png"),
+    ]);
+    expect((await readdir(join(folder.path, "hi", "images"))).sort()).toEqual([
+      "my-photo--2.png",
+      "my-photo--3.png",
+      "my-photo-.png",
+    ]);
+  });
+
+  it.each([
+    [{ name: "notes.txt", data: new Uint8Array(1) }, "notes.txt"],
+    [{ name: "huge.png", data: new Uint8Array(10 * 1024 * 1024 + 1) }, "huge.png"],
+  ])("refuses a bad picture by name and writes nothing", async (picture, name) => {
+    const folder = await tempPostsFolder();
+
+    const result = await createPostStore(folder.path).createPost(valid, [png("ok.png"), picture]);
+
+    expect(result.status === "invalid" && result.fields.pictures).toContain(name);
+    expect(await readdir(folder.path)).toEqual([]);
+  });
+
+  it("refuses a Slug used by a flat file, a Bundle or a Broken Post", async () => {
+    const folder = await tempPostsFolder();
+    await folder.addFile("hi.md", postFile(["title: x", "date: 2026-01-01"]));
+    await folder.addFile("other/index.md", postFile(["title: x", "date: 2026-01-01"]));
+    await mkdir(join(folder.path, "empty"));
+    const store = createPostStore(folder.path);
+
+    for (const slug of ["hi", "other", "empty"]) {
+      expect(await store.createPost({ ...valid, slug }, [png("a.png")])).toEqual({
+        status: "slug-taken",
+      });
+    }
+    expect((await readdir(folder.path)).sort()).toEqual(["empty", "hi.md", "other"]);
+  });
+
+  it("leaves no partial Bundle when a write fails", async () => {
+    const folder = await tempPostsFolder();
+    const store = createPostStore(folder.path);
+    // Not a Uint8Array, so writing it fails after the folder was started.
+    const broken = { name: "b.png", data: 5 as unknown as Uint8Array };
+
+    await expect(store.createPost(valid, [png("a.png"), broken])).rejects.toThrow();
+
     expect(await readdir(folder.path)).toEqual([]);
   });
 });
