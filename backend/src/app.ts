@@ -1,6 +1,12 @@
 import { readFile, stat } from "node:fs/promises";
-import type { PostResponse, PostsResponse } from "@koding/shared";
+import type {
+  CreatePostErrorResponse,
+  CreatePostResponse,
+  PostResponse,
+  PostsResponse,
+} from "@koding/shared";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { PostStore } from "./post-store.ts";
 
 export function createApp({ postStore }: { postStore: PostStore }) {
@@ -10,6 +16,38 @@ export function createApp({ postStore }: { postStore: PostStore }) {
     const body: PostsResponse = { posts: await postStore.listPosts() };
     return c.json(body);
   });
+
+  app.post(
+    "/api/posts",
+    bodyLimit({
+      maxSize: 1024 * 1024,
+      onError: (c) =>
+        c.json({ error: "The Post is too large." } satisfies CreatePostErrorResponse, 413),
+    }),
+    async (c) => {
+      const input: unknown = await c.req.json().catch(() => undefined);
+      const result = await postStore.createPost(input);
+      if (result.status === "invalid") {
+        return c.json(
+          {
+            error: "The Post has problems; fix them and save again.",
+            fields: result.fields,
+          } satisfies CreatePostErrorResponse,
+          400,
+        );
+      }
+      if (result.status === "slug-taken") {
+        return c.json(
+          {
+            error: "That slug is already taken. Choose another.",
+            fields: { slug: "That slug is already taken. Choose another." },
+          } satisfies CreatePostErrorResponse,
+          409,
+        );
+      }
+      return c.json({ post: result.post } satisfies CreatePostResponse, 201);
+    },
+  );
 
   app.get("/api/posts/:slug", async (c) => {
     const post = await postStore.getPost(c.req.param("slug"));

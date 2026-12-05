@@ -7,7 +7,8 @@ const frontendPort = Number(process.env.E2E_FRONTEND_PORT ?? 4173);
 
 // The same relative Posts Folder the README documents, resolved from the repo root, so a bug in
 // how the backend resolves a relative POSTS_FOLDER fails e2e instead of only a person's terminal.
-const postsFolder = "e2e/fixtures/posts";
+// The backend gets a copy, so saving Posts never touches the shared fixtures.
+const postsFolder = "e2e/.posts-copy";
 
 export default defineConfig({
   testDir: "./tests",
@@ -18,10 +19,24 @@ export default defineConfig({
     baseURL: `http://localhost:${frontendPort}`,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      testIgnore: "**/new-post.spec.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Writes Posts into the folder, so it runs after the read-only specs, which count Posts.
+      name: "writing",
+      testMatch: "**/new-post.spec.ts",
+      dependencies: ["chromium"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
   webServer: [
     {
-      command: "npm run start -w @koding/backend",
+      command:
+        "rm -rf e2e/.posts-copy && cp -r e2e/fixtures/posts e2e/.posts-copy && npm run start -w @koding/backend",
       cwd: "..",
       url: `http://localhost:${backendPort}/api/posts`,
       env: { POSTS_FOLDER: postsFolder, PORT: String(backendPort) },

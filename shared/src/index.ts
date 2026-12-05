@@ -1,4 +1,22 @@
-export type { Post, PostResponse, PostSummary, PostsResponse } from "./posts.ts";
+export type {
+  CreatePostErrorResponse,
+  CreatePostRequest,
+  CreatePostResponse,
+  FieldErrors,
+  NewPost,
+  NewPostField,
+  Post,
+  PostResponse,
+  PostSummary,
+  PostsResponse,
+} from "./posts.ts";
+export {
+  SLUG_MAX_LENGTH,
+  SLUG_PATTERN,
+  slugFromTitle,
+  toCalendarDay,
+  validateNewPost,
+} from "./posts.ts";
 
 const MONTHS = [
   "January",

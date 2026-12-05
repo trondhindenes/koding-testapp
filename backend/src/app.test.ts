@@ -167,3 +167,35 @@ describe("GET /api/posts/:slug/files/*", () => {
     expect((await app.request("/api/posts/b/files/inner.png")).status).toBe(200);
   });
 });
+
+describe("POST /api/posts", () => {
+  const send = (app: ReturnType<typeof createApp>, body: unknown) =>
+    app.request("/api/posts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    });
+  const valid = { title: "Hi", slug: "hi", date: "2026-12-05", draft: false, body: "Text." };
+
+  it("creates the Post with 201, and 409 for the same Slug again", async () => {
+    const folder = await tempPostsFolder();
+    const app = createApp({ postStore: createPostStore(folder.path) });
+
+    const first = await send(app, valid);
+    expect(first.status).toBe(201);
+    expect(await first.json()).toEqual({ post: { slug: "hi", title: "Hi", date: "2026-12-05" } });
+    const second = await send(app, valid);
+    expect(second.status).toBe(409);
+    expect((await second.json()).fields.slug).toMatch(/taken/);
+  });
+
+  it("answers 400 with field errors for a bad Post or unreadable JSON", async () => {
+    const folder = await tempPostsFolder();
+    const app = createApp({ postStore: createPostStore(folder.path) });
+
+    const bad = await send(app, { ...valid, title: "", date: "nope" });
+    expect(bad.status).toBe(400);
+    expect(Object.keys((await bad.json()).fields)).toEqual(["title", "date"]);
+    expect((await send(app, "{not json")).status).toBe(400);
+  });
+});

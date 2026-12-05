@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { applyTheme, readTheme, type Theme } from "./theme.ts";
 
 export function SiteHeader() {
@@ -11,6 +12,9 @@ export function SiteHeader() {
 
   return (
     <header className="site-header">
+      <Link className="new-post-link" to="/new">
+        New post
+      </Link>
       <select
         className="theme-toggle"
         aria-label="Colour mode"

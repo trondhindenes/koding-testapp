@@ -1,4 +1,4 @@
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createPostStore } from "./post-store.ts";
@@ -271,5 +271,78 @@ describe("Bundles", () => {
     expect(await store.getPost("../outside")).toBeUndefined();
     expect(await store.getPost("pictured/../../outside")).toBeUndefined();
     await rm(join(folder.path, "..", "outside.md"));
+  });
+});
+
+describe("PostStore.createPost", () => {
+  const valid = { title: "Hi", slug: "hi", date: "2026-12-05", draft: false, body: "Text." };
+
+  it("round-trips YAML-special titles and summaries through getPost", async () => {
+    const folder = await tempPostsFolder();
+    const store = createPostStore(folder.path);
+    const title = `- A: "quoted" # not a comment 'x'`;
+    const summary = `#1: it's - "fine"`;
+
+    const result = await store.createPost({ ...valid, title, summary, body: "Hello **there**" });
+
+    expect(result.status).toBe("created");
+    const post = await store.getPost("hi");
+    expect(post).toMatchObject({ slug: "hi", title, summary, date: "2026-12-05" });
+    expect(post?.html).toContain("<strong>there</strong>");
+    expect((await store.listPosts()).map((p) => p.slug)).toEqual(["hi"]);
+    expect(await readdir(folder.path)).toEqual(["hi.md"]);
+  });
+
+  it("writes draft: true for a Draft, which readers don't see", async () => {
+    const folder = await tempPostsFolder();
+    const store = createPostStore(folder.path);
+
+    await store.createPost({ ...valid, draft: true });
+
+    expect(await readFile(join(folder.path, "hi.md"), "utf8")).toContain("draft: true");
+    expect(await store.getPost("hi")).toBeUndefined();
+  });
+
+  it.each([
+    ["a flat Post", "hi.md", "x"],
+    ["a Bundle", "hi/index.md", "x"],
+    ["a Broken Post", "hi/notes.txt", "x"],
+  ])("refuses a Slug used by %s and changes nothing", async (_name, file, content) => {
+    const folder = await tempPostsFolder();
+    await folder.addFile(file, content);
+    const store = createPostStore(folder.path);
+
+    expect(await store.createPost(valid)).toEqual({ status: "slug-taken" });
+    expect(await readdir(folder.path)).toEqual([file.split("/")[0]]);
+    expect(await readFile(join(folder.path, file), "utf8")).toBe(content);
+  });
+
+  it("lets only one of two saves racing for a Slug win", async () => {
+    const folder = await tempPostsFolder();
+    const store = createPostStore(folder.path);
+
+    const results = await Promise.all([store.createPost(valid), store.createPost(valid)]);
+
+    expect(results.map((r) => r.status).sort()).toEqual(["created", "slug-taken"]);
+    expect(await readdir(folder.path)).toEqual(["hi.md"]);
+  });
+
+  it.each([
+    [{ title: " " }, "title"],
+    [{ slug: "Bad Slug" }, "slug"],
+    [{ slug: "a--b" }, "slug"],
+    [{ slug: "../x" }, "slug"],
+    [{ date: "2026-02-30" }, "date"],
+    [{ date: "2026-12-05T10:00:00Z" }, "date"],
+    [{ draft: "yes" }, "draft"],
+    [{ body: 3 }, "body"],
+  ])("refuses %j", async (change, field) => {
+    const folder = await tempPostsFolder();
+
+    const result = await createPostStore(folder.path).createPost({ ...valid, ...change });
+
+    expect(result).toMatchObject({ status: "invalid" });
+    expect(result.status === "invalid" && Object.keys(result.fields)).toEqual([field]);
+    expect(await readdir(folder.path)).toEqual([]);
   });
 });

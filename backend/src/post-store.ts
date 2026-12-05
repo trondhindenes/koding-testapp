@@ -1,8 +1,15 @@
-import { readdir, readFile, stat } from "node:fs/promises";
+import { link, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Post, PostSummary } from "@koding/shared";
+import {
+  type FieldErrors,
+  type NewPost,
+  type Post,
+  type PostSummary,
+  toCalendarDay,
+  validateNewPost,
+} from "@koding/shared";
 import matter from "gray-matter";
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { type BundleFile, resolveBundleImage } from "./bundle-files.ts";
 import { renderMarkdown } from "./render-markdown.ts";
 
@@ -16,7 +23,17 @@ export type PostStore = {
    * none: no such Post, a Draft, a Broken Post, a flat Post, or no such image file.
    */
   getImage(slug: string, name: string): Promise<{ file: string; contentType: string } | undefined>;
+  /**
+   * Writes a new flat Post file, `<slug>.md`. Never overwrites: if any top-level item already
+   * uses the Slug, nothing is written and the result says so.
+   */
+  createPost(input: unknown): Promise<CreatePostResult>;
 };
+
+export type CreatePostResult =
+  | { status: "created"; post: PostSummary }
+  | { status: "invalid"; fields: FieldErrors }
+  | { status: "slug-taken" };
 
 export type PostStoreOptions = {
   /** Where warnings about Broken Posts go. Defaults to `console.warn`. */
@@ -134,6 +151,42 @@ export function createPostStore(postsFolder: string, options: PostStoreOptions =
   }
 
   return {
+    async createPost(input) {
+      const fields = validateNewPost(input);
+      if (Object.keys(fields).length > 0) return { status: "invalid", fields };
+      const post = input as NewPost;
+      const title = post.title.trim();
+      const summary = post.summary?.trim();
+
+      if ((await listTopLevel()).has(post.slug)) return { status: "slug-taken" };
+
+      const frontmatter: Record<string, unknown> = { title, date: post.date };
+      if (summary) frontmatter.summary = summary;
+      if (post.draft) frontmatter.draft = true;
+      const content = `---\n${stringifyYaml(frontmatter, { lineWidth: 0 })}---\n\n${post.body.replace(/^\n+/, "")}\n`;
+
+      // Written under a name the store ignores, then hard-linked into place: `link` fails if the
+      // name exists, so two saves racing for one Slug cannot both win, and nothing is overwritten.
+      const temp = join(postsFolder, `.${post.slug}${POST_EXTENSION}.tmp`);
+      const target = join(postsFolder, `${post.slug}${POST_EXTENSION}`);
+      let wroteTemp = false;
+      try {
+        await writeFile(temp, content, { flag: "wx" });
+        wroteTemp = true;
+        await link(temp, target);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "EEXIST") return { status: "slug-taken" };
+        throw error;
+      } finally {
+        // Only remove the temporary file this save wrote, not another save's.
+        if (wroteTemp) await unlink(temp).catch(() => undefined);
+      }
+      return {
+        status: "created",
+        post: { slug: post.slug, title, date: post.date, ...(summary ? { summary } : {}) },
+      };
+    },
+
     async listPosts() {
       const files = await Promise.all(
         [...(await listTopLevel())].map(([slug, item]) => readVisiblePost(slug, item)),
@@ -187,18 +240,6 @@ function parsePostFile(slug: string, content: string): PostFile | BrokenPost {
   const postSummary: PostSummary = { slug, title, date: day };
   if (typeof summary === "string") postSummary.summary = summary;
   return { summary: postSummary, draft: draft === true, body: file.content };
-}
-
-/**
- * Returns the plain calendar day "2026-12-03" for a Frontmatter date, or `undefined` if it isn't
- * one: a date with a time of day, or a day that doesn't exist such as 2026-02-30.
- */
-function toCalendarDay(value: unknown): string | undefined {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value)
-    ? value
-    : undefined;
 }
 
 function errorSummary(error: unknown): string {
