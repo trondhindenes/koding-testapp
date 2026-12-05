@@ -1,10 +1,11 @@
 import { formatPostDate } from "@koding/shared";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { fetchPosts } from "./api.ts";
 import { useApi } from "./use-api.ts";
 
 export function ListingPage() {
   const state = useApi(fetchPosts, "posts");
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;
 
   return (
     <main className="page">
@@ -13,6 +14,11 @@ export function ListingPage() {
         koding-testapp
         <span>A small blog, written in markdown.</span>
       </h1>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       {state.status === "loading" && <p className="status">Loading posts…</p>}
       {state.status === "failed" && (
         <p className="status" role="alert">

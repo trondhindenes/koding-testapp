@@ -24,7 +24,9 @@ npx playwright install chromium   # once, for the e2e tests
 
 ## Writing a Post
 
-Add a markdown file to the Posts Folder. The filename, without `.md`, becomes the Post's address (`hello-world.md` → `/posts/hello-world`). Start the file with Frontmatter:
+In the browser: click **New post** in the header (or open `/new`), fill in the title, slug, date and body, and click **Save**. The site writes `<slug>.md` into the Posts Folder, exactly as if you had added the file by hand, and opens the Post. A slug that is already in use is refused; nothing is ever overwritten. A Draft is saved too, but not shown, so you go back to the listing instead.
+
+By hand, add a markdown file to the Posts Folder. The filename, without `.md`, becomes the Post's address (`hello-world.md` → `/posts/hello-world`). Start the file with Frontmatter:
 
 ```markdown
 ---
