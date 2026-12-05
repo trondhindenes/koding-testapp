@@ -198,4 +198,67 @@ describe("POST /api/posts", () => {
     expect(Object.keys((await bad.json()).fields)).toEqual(["title", "date"]);
     expect((await send(app, "{not json")).status).toBe(400);
   });
+
+  describe("as multipart/form-data", () => {
+    const form = (fields: Record<string, string>, files: File[] = []) => {
+      const data = new FormData();
+      for (const [key, value] of Object.entries(fields)) data.append(key, value);
+      for (const file of files) data.append("pictures", file);
+      return data;
+    };
+    const fields = { ...valid, draft: "false" };
+    const picture = (name: string, size = 4) => new File([new Uint8Array(size)], name);
+
+    it("saves a Bundle with several pictures", async () => {
+      const folder = await tempPostsFolder();
+      const app = createApp({ postStore: createPostStore(folder.path) });
+
+      const response = await app.request("/api/posts", {
+        method: "POST",
+        body: form(fields, [picture("A b.png"), picture("c.jpg")]),
+      });
+
+      expect(response.status).toBe(201);
+      expect((await app.request("/api/posts/hi/files/images/a-b.png")).status).toBe(200);
+      expect((await app.request("/api/posts/hi/files/images/c.jpg")).status).toBe(200);
+    });
+
+    it("saves a flat Post when there are no pictures", async () => {
+      const folder = await tempPostsFolder();
+      const app = createApp({ postStore: createPostStore(folder.path) });
+
+      const response = await app.request("/api/posts", { method: "POST", body: form(fields) });
+
+      expect(response.status).toBe(201);
+      expect((await app.request("/api/posts/hi")).status).toBe(200);
+    });
+
+    it("answers 400 naming a picture of the wrong type or size", async () => {
+      const folder = await tempPostsFolder();
+      const app = createApp({ postStore: createPostStore(folder.path) });
+
+      for (const bad of [picture("x.svg"), picture("big.png", 10 * 1024 * 1024 + 1)]) {
+        const response = await app.request("/api/posts", {
+          method: "POST",
+          body: form(fields, [bad]),
+        });
+        expect(response.status).toBe(400);
+        expect((await response.json()).fields.pictures).toContain(bad.name);
+      }
+      expect((await app.request("/api/posts/hi")).status).toBe(404);
+    });
+
+    it("answers 409 for a taken Slug", async () => {
+      const folder = await tempPostsFolder();
+      await folder.addFile("hi.md", postFile(["title: x", "date: 2026-01-01"]));
+      const app = createApp({ postStore: createPostStore(folder.path) });
+
+      const response = await app.request("/api/posts", {
+        method: "POST",
+        body: form(fields, [picture("a.png")]),
+      });
+
+      expect(response.status).toBe(409);
+    });
+  });
 });

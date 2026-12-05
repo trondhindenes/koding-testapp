@@ -44,7 +44,9 @@ The body, in markdown.
 
 A file whose Frontmatter can't be read, or lacks `title` or `date`, is a Broken Post: readers never see it, and the backend logs a warning naming the file. Posts are listed newest first; Posts sharing a date are sorted by filename.
 
-Images must link to an external `https` URL (`![Alt text](https://…)`); any other image is replaced by its alt text. Code blocks with a language (` ```ts `) are highlighted.
+Images can link to an external `https` URL (`![Alt text](https://…)`), or to a file in the Post's own Bundle (`![Alt text](images/photo.png)`); any other image is replaced by its alt text. A Bundle serves `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` and `.avif` files.
+
+On the **New post** page you can add pictures (up to 10 MB each, types as above). Each gets alt text and an **Insert** button that puts its Markdown at the cursor. A Post with pictures is saved as a Bundle, `<slug>/index.md` with the pictures in `<slug>/images/`; without pictures it is saved as a flat `<slug>.md`. File names are lowercased and anything but letters, digits, `-`, `_` and `.` becomes `-`; a repeated name gets a number (`photo-2.png`). Code blocks with a language (` ```ts `) are highlighted.
 
 New and changed files show up on the next page load, with no restart.
 

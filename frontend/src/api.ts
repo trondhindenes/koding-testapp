@@ -48,15 +48,28 @@ export class CreatePostError extends Error {
   }
 }
 
-/** Saves a new Post. Fails with a `CreatePostError`, which also covers a backend that is down. */
-export async function createPost(post: NewPost): Promise<CreatePostResponse> {
+/**
+ * Saves a new Post, with its pictures in the same request. Without pictures it is sent as JSON,
+ * with them as a form. Fails with a `CreatePostError`, which also covers a backend that is down.
+ */
+export async function createPost(
+  post: NewPost,
+  pictures: File[] = [],
+): Promise<CreatePostResponse> {
   let response: Response;
   try {
-    response = await fetch("/api/posts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(post),
-    });
+    if (pictures.length === 0) {
+      response = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(post),
+      });
+    } else {
+      const form = new FormData();
+      for (const [key, value] of Object.entries(post)) form.append(key, String(value));
+      for (const picture of pictures) form.append("pictures", picture, picture.name);
+      response = await fetch("/api/posts", { method: "POST", body: form });
+    }
   } catch {
     throw new CreatePostError("Couldn't reach the backend. Your Post was not saved.", 0);
   }

@@ -46,7 +46,7 @@ export type CreatePostResponse = {
   post: PostSummary;
 };
 
-export type NewPostField = "title" | "slug" | "date" | "summary" | "draft" | "body";
+export type NewPostField = "title" | "slug" | "date" | "summary" | "draft" | "body" | "pictures";
 
 /** A message per field that is wrong. */
 export type FieldErrors = Partial<Record<NewPostField, string>>;
@@ -109,4 +109,39 @@ export function validateNewPost(input: unknown): FieldErrors {
   if (typeof value.draft !== "boolean") errors.draft = "Draft must be true or false.";
   if (typeof value.body !== "string") errors.body = "The body must be text.";
   return errors;
+}
+
+/** The picture file types a Bundle serves. The backend's content types are keyed by these. */
+export const PICTURE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif"] as const;
+export const PICTURE_MAX_BYTES = 10 * 1024 * 1024;
+export const PICTURES_MAX_COUNT = 20;
+
+/** Why a picture can't be added, naming the file, or `undefined` if it is fine. */
+export function checkPicture(file: { name: string; size: number }): string | undefined {
+  const lower = file.name.toLowerCase();
+  if (!PICTURE_EXTENSIONS.some((extension) => lower.endsWith(extension))) {
+    return `${file.name} is not a picture type that can be used. Use ${PICTURE_EXTENSIONS.join(", ")}.`;
+  }
+  if (file.size > PICTURE_MAX_BYTES) {
+    return `${file.name} is larger than ${PICTURE_MAX_BYTES / 1024 / 1024} MB.`;
+  }
+  return undefined;
+}
+
+/**
+ * Cleans picture file names: lowercase, and anything but letters, digits, `-`, `_` and `.`
+ * becomes `-`. A name that an earlier picture already has gets a number: `photo-2.png`.
+ */
+export function cleanPictureNames(names: string[]): string[] {
+  const used = new Set<string>();
+  return names.map((original) => {
+    const cleaned = original.toLowerCase().replace(/[^a-z0-9._-]/g, "-");
+    const dot = cleaned.lastIndexOf(".");
+    const extension = dot >= 0 ? cleaned.slice(dot) : "";
+    const stem = (dot >= 0 ? cleaned.slice(0, dot) : cleaned).replace(/^\.+/, "") || "picture";
+    let name = `${stem}${extension}`;
+    for (let n = 2; used.has(name); n++) name = `${stem}-${n}${extension}`;
+    used.add(name);
+    return name;
+  });
 }
