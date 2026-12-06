@@ -1,0 +1,2 @@
+# Counter
+value: 42
