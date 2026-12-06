@@ -19,6 +19,22 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  # A deliberate failure, for testing koding's Fix Runs for failing Checks (koding TH-801). It runs only on a Pull
+  # Request whose branch name contains `ci-canary` (koding names a branch after its Ticket's title, so give the Ticket
+  # "CI canary" in its title), and fails until the branch has a file named .ci-canary-ok at the repo root. The error
+  # says so, which is what koding's Fix Run reads. Every other Pull Request skips it.
+  ci-canary:
+    if: contains(github.head_ref, 'ci-canary')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          if [ ! -f .ci-canary-ok ]; then
+            echo "::error file=.ci-canary-ok::CI canary: commit an empty file named .ci-canary-ok at the repo root to make this check pass."
+            exit 1
+          fi
+          echo "CI canary: .ci-canary-ok is there."
+
   # Off for now to keep CI light: this is a test repo. Remove the `if` to turn it back on.
   # Run e2e locally with `npm run test:e2e:local`.
   e2e:
