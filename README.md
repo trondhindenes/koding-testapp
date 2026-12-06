@@ -77,3 +77,5 @@ Creates a small [boat.dev](https://docs.boat.dev) sandbox, builds the app from `
 | `npm run test:e2e`  | Builds the frontend, starts the backend against `e2e/fixtures/posts/` and `vite preview`, then runs Playwright with axe accessibility checks. |
 
 The e2e servers use ports 3100 and 4173 by default; set `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` to change them. `npm run test:e2e:local` runs e2e on ports claimed with [`whamming`](https://github.com/trondhindenes/whamming) when it is installed, so parallel sessions don't collide, and on the default ports otherwise. GitHub Actions runs lint, typecheck and the unit tests on every pull request; its e2e job is off for now to keep CI light, so run e2e locally.
+
+This repo is a test bed for koding.
