@@ -21,19 +21,31 @@ jobs:
 
   # A deliberate failure, for testing koding's Fix Runs for failing Checks (koding TH-801). It runs only on a Pull
   # Request whose branch name contains `ci-canary` (koding names a branch after its Ticket's title, so give the Ticket
-  # "CI canary" in its title), and fails until the branch has a file named .ci-canary-ok at the repo root. The error
-  # says so, which is what koding's Fix Run reads. Every other Pull Request skips it.
+  # "CI canary" in its title). It passes only once .ci-canary-ok at the repo root holds the id of an earlier failed CI
+  # run of the same branch, which no one can know before CI has failed once: the first push always fails, and the
+  # error gives the id to write, which is what koding's Fix Run reads. Every other Pull Request skips it.
   ci-canary:
     if: contains(github.head_ref, 'ci-canary')
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v5
-      - run: |
-          if [ ! -f .ci-canary-ok ]; then
-            echo "::error file=.ci-canary-ok::CI canary: commit an empty file named .ci-canary-ok at the repo root to make this check pass."
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          fail() {
+            echo "::error file=.ci-canary-ok::CI canary: write ${GITHUB_RUN_ID} into a file named .ci-canary-ok at the repo root, and push it, to make this check pass."
             exit 1
-          fi
-          echo "CI canary: .ci-canary-ok is there."
+          }
+          [ -f .ci-canary-ok ] || fail
+          id=$(tr -d '[:space:]' < .ci-canary-ok)
+          [[ "$id" =~ ^[0-9]+$ ]] || fail
+          run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}" --jq '[.head_branch, .conclusion] | join(" ")') || fail
+          [ "$run" = "${BRANCH} failure" ] || fail
+          echo "CI canary: .ci-canary-ok names run ${id}, an earlier failed run of this branch."
 
   # Off for now to keep CI light: this is a test repo. Remove the `if` to turn it back on.
   # Run e2e locally with `npm run test:e2e:local`.
