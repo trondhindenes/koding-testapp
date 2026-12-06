@@ -8,28 +8,39 @@ authenticate before doing anything else.
 
 ## Repo scope
 
-The team is shared with other repos. **Every issue and project belonging to
-this repo carries the label `koding-testapp`.** Add it on create, and filter by it
+The team is shared with other repos. **Every issue belonging to this repo
+carries the label `koding-testapp`.** Add it on create, and filter by it
 (`list_issues` with `label: "koding-testapp"`) whenever a skill asks for "the open
 issues" or "the backlog". An issue without the label is not ours.
 
-The initiative is `koding-testapp` (I-7). The separate `koding` initiative
-(I-6) belongs to other work, so never link this repo's projects to it. If a
-search returns both, use I-7.
+This repo does not use Linear projects or initiatives. The `koding-testapp`
+projects and the `koding-testapp` initiative (I-7) are from before this
+convention and are all completed; leave them as they are, and don't create
+new ones.
 
 ## Conventions
 
-- **Feature = Linear project.** Each feature is a
-  project named after the feature, on team `TH`, labelled `koding-testapp`. The
-  spec lives in the project description (`save_project`, `description`). Make sure all projects related to koding-testapp are linked to the `koding-testapp` _initiative_ in Linear
-- **Ticket = issue in that project.** `save_issue` with `team: "TH"`,
-  `project: "<feature>"`, `addLabels: ["koding-testapp", ...]`. Titles are plain;
-  do not prefix them with `01:`-style numbers, Linear assigns `TH-<n>`.
+- **Small work = a standalone ticket.** One issue with no parent:
+  `save_issue` with `team: "TH"`, `addLabels: ["koding-testapp", ...]`.
+- **Feature = a parent ticket with sub-tickets.** Work too big for one PR is a
+  parent issue named after the feature, with the feature's spec in its
+  description. Each piece of work is a sub-issue of it: `save_issue` with
+  `team: "TH"`, `parentId: "TH-<parent>"`, `addLabels: ["koding-testapp", ...]`.
+  The parent is never worked on itself and never gets a PR; it gives its
+  sub-tickets their context, and its status follows theirs (root `CLAUDE.md`,
+  "Issue lifecycle").
+- **Two levels at most.** A sub-ticket never has sub-tickets of its own. If
+  one is too big, split the parent's work into more sub-tickets instead. The
+  coding agent that picks up these tickets fails a deeper tree.
+- **Titles** are plain; do not prefix them with `01:`-style numbers, Linear
+  assigns `TH-<n>`.
 - **Ticket body** is the issue description, in Markdown: *What to build*, the
   reasoning, then a checklist of acceptance criteria. Do not put `Status:` or
   `Blocked by:` lines in the body; those are fields (below).
 - **Triage state** is a label from `triage-labels.md`, one at a time. Remove
-  the previous role label when applying the next (`removeLabels`).
+  the previous role label when applying the next (`removeLabels`). It goes on
+  the tickets that get worked: a standalone ticket, or each sub-ticket. A
+  parent ticket carries none.
 - **Workflow state** uses the team statuses: `Backlog` (not yet triaged),
   `Todo` (specified, unstarted), `In Progress`, `Review` (PR open), `Done`, `Canceled`,
   `Duplicate`. "Close" means `state: "Done"`; `wontfix` means the `wontfix`
@@ -39,16 +50,17 @@ search returns both, use I-7.
   `Canceled`. Never encode blocking as prose.
 - **Comments** use `save_comment` on the issue. Conversation history is the
   comment thread, oldest first.
-- **Order within a feature** is the issue number: lower `TH-<n>` was written
-  first. Prefer the blocked-by graph over number order when they disagree.
+- **Order within a feature** (among a parent's sub-tickets) is the issue
+  number: lower `TH-<n>` was written first. Prefer the blocked-by graph over number order when they disagree.
 
 ## When a skill says "publish to the issue tracker"
 
-1. Find or create the feature project (`list_projects` with
-   `initiative: "koding-testapp"`, then `save_project` with `addTeams: ["TH"]`,
-   `labels: ["koding-testapp"]`, `addInitiatives: ["koding-testapp"]`).
-2. Create one issue per ticket with `save_issue`, in dependency order so that
-   `blockedBy` can name the identifiers already created.
+1. One ticket: create it as a standalone ticket and skip to step 3.
+2. Several tickets: find or create the parent ticket (`list_issues` with
+   `label: "koding-testapp"` and a `query` for the feature, then `save_issue`
+   with the spec as its description). Create one sub-ticket per ticket with
+   `parentId` set to the parent, in dependency order so that `blockedBy` can
+   name the identifiers already created.
 3. Report the resulting `TH-<n>` identifiers and URLs back to the user.
 
 ## When a skill says "fetch the relevant ticket"
@@ -59,8 +71,8 @@ the Linear URL directly.
 
 ## Issue status rules
 
-The issue and project lifecycle (In Progress → Review → Done, the project
-following its issues, and reconciling merged PRs) is in the root `CLAUDE.md`,
+The issue lifecycle (In Progress → Review → Done, the parent ticket following
+its sub-tickets, and reconciling merged PRs) is in the root `CLAUDE.md`,
 under "Issue lifecycle", so it is in context on every task.
 
 ## Pull requests as a triage surface
@@ -75,8 +87,8 @@ Linear issue, not as GitHub labels.)_
 Used by `/wayfinder`. The **map** is a single issue with **child** issues as
 tickets.
 
-- **Map**: an issue labelled `wayfinder:map` and `koding-testapp`, in the feature
-  project, holding the Notes / Decisions-so-far / Fog body in its description.
+- **Map**: a parent ticket labelled `wayfinder:map` and `koding-testapp`,
+  holding the Notes / Decisions-so-far / Fog body in its description.
 - **Child ticket**: a sub-issue of the map (`parentId: "TH-<map>"`), labelled
   `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`) and
   `koding-testapp`, with the question in the description.
