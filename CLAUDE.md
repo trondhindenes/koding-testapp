@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues live in Linear: team `TH`, every project and issue labelled `koding-testapp`, projects in the `koding-testapp` initiative, through the `linear-trondhindenes` MCP server. See `docs/agents/issue-tracker.md`.
+Issues live in Linear: team `TH`, every issue labelled `koding-testapp`, through the `linear-trondhindenes` MCP server. Small work is one standalone ticket; a larger feature is a parent ticket with sub-tickets. No Linear projects. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -19,14 +19,15 @@ first write, before any code → **Review** right after `gh pr create`, with the
 PR linked → **Done** once the PR is merged. This holds for subagents too; put
 these steps in their prompts.
 
-The issue's project follows its issues: **In Progress** as soon as one of its
-issues is In Progress, **Completed** once its last issue is Done (or Canceled).
+A parent ticket never gets a PR of its own; it follows its sub-tickets:
+**In Progress** as soon as one of them is In Progress, **Done** once the last
+one is Done or Canceled (**Canceled** if every one was Canceled).
 
 **Reconcile** at the start of every session and whenever the user says a PR
 was merged: list the `koding-testapp` issues in Review, check each linked PR with
 `gh pr view <n> --json state`, and set every merged one to Done, including
 issues a merged PR delivered on another issue's behalf ("Resolves TH-125").
-Then bring each touched project's status in line. Report what you moved.
+Then bring each touched parent ticket's status in line. Report what you moved.
 
 ## Local checks
 
