@@ -2,8 +2,8 @@
 
 Issues and specs for this repo live in Linear, workspace **Trond Hindenes**
 (`https://linear.app/trondhindenes`), team **Trond Hindenes** (key `TH`).
-All operations go through the `linear-trondhindenes` MCP server configured in
-`.mcp.json`; there is no CLI. If its tools are missing, run `/mcp` and
+All operations go through the `linear-trondhindenes` MCP server; there is no
+CLI. If its tools are missing, run `/mcp` and
 authenticate before doing anything else.
 
 ## Repo scope

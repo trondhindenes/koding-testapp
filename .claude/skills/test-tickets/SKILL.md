@@ -22,7 +22,7 @@ Read these from the user's request. Use the default for anything not stated.
 
 ## Steps
 
-1. **Pick a run slug**: a short kebab-case word pair (`blue-otter`). All files of this run live under `playground/<slug>/`, so runs never touch each other or the real app. Check `playground/` on `main` so the slug is new.
+1. **Pick a run slug**: a short kebab-case word pair (`blue-otter`). All files of this run live under `playground/<slug>/`, so runs never touch each other or the blog. The site build reads only `posts/` and `public/`, so nothing in `playground/` is published; a ticket must never touch `posts/`, `public/`, `scripts/`, `site.json` or `netlify.toml`, because a push to `main` deploys the live blog. Check `playground/` on `main` so the slug is new.
 2. **Design the sub-tickets.** Each is one tiny, concrete edit with an exact expected result, for example "create `playground/blue-otter/fruit.md` containing a Markdown list of exactly five fruits, alphabetical". Vary the flavour (lists, a short poem, a table, a counter value) so tickets are distinguishable. For overlap:
    - `conflict`: all sub-tickets write `playground/<slug>/shared.md` with different content for the same section (for example each sets the file's single line to a different animal). The file does not exist on `main`, so each branch creates it.
    - `chained`: the first creates `playground/<slug>/shared.md`; each later one appends its own section to it.
