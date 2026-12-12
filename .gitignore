@@ -1,12 +1,3 @@
 node_modules/
 dist/
-test-results/
-playwright-report/
-*.log
 .DS_Store
-e2e/.posts-copy/
-
-# The global gitignore ignores .claude/; share only the project skills
-!.claude/
-.claude/*
-!.claude/skills/

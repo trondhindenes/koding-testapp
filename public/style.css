@@ -1,0 +1,38 @@
+:root {
+  --text: #1f2328;
+  --muted: #656d76;
+  --accent: #0b6bcb;
+  --bg: #fdfdfc;
+  --code-bg: #f3f2ef;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --text: #e6e6e3; --muted: #9a9a95; --accent: #6cb4ff; --bg: #161616; --code-bg: #242424; }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto;
+  max-width: 42rem;
+  padding: 2rem 1.25rem;
+  font: 1.125rem/1.7 Georgia, "Iowan Old Style", serif;
+  color: var(--text);
+  background: var(--bg);
+}
+a { color: var(--accent); }
+.site-header { margin-bottom: 3rem; }
+.site-title { font: 700 1.25rem/1 system-ui, sans-serif; color: var(--text); text-decoration: none; }
+.intro { color: var(--muted); }
+.post-list { list-style: none; padding: 0; }
+.post-list li { margin: 0 0 1.75rem; }
+.post-list a { display: block; font-size: 1.35rem; font-weight: 700; text-decoration: none; }
+.post-list p { margin: 0.25rem 0 0; }
+time { font: 0.85rem system-ui, sans-serif; color: var(--muted); }
+h1, h2, h3 { line-height: 1.25; }
+article h1 { font-size: 2.25rem; margin: 0 0 0.25rem; }
+img { max-width: 100%; height: auto; }
+code { font-size: 0.9em; background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; }
+pre { background: var(--code-bg); padding: 1rem; overflow-x: auto; border-radius: 6px; }
+pre code { padding: 0; background: none; }
+blockquote { margin: 0; padding-left: 1rem; border-left: 3px solid var(--muted); color: var(--muted); }
+.back { margin-top: 3rem; }
+.site-footer { margin-top: 4rem; font: 0.85rem system-ui, sans-serif; color: var(--muted); }
